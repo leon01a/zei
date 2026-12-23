@@ -101,6 +101,54 @@ export const DEFAULT_MEDIA = [
   },
 ]
 
+export const DEFAULT_HABITS = [
+  {
+    id: 'h1',
+    name: 'Su iç (2L)',
+    emoji: '💧',
+    history: [new Date().toISOString().slice(0, 10)],
+  },
+  {
+    id: 'h2',
+    name: '20 dk okuma',
+    emoji: '📚',
+    history: [],
+  },
+  {
+    id: 'h3',
+    name: 'Hareket / yürüyüş',
+    emoji: '🏃',
+    history: [],
+  },
+]
+
+export function getLastNDays(n = 7) {
+  const days = []
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date()
+    d.setDate(d.getDate() - i)
+    const iso = d.toISOString().slice(0, 10)
+    const label = d.toLocaleDateString('tr-TR', { weekday: 'short' }).slice(0, 2)
+    days.push({ iso, label, isToday: i === 0 })
+  }
+  return days
+}
+
+export function getHabitStreak(history = []) {
+  const set = new Set(history)
+  let streak = 0
+  const d = new Date()
+  // Allow streak to continue if today isn't checked yet but yesterday is
+  if (!set.has(d.toISOString().slice(0, 10))) {
+    d.setDate(d.getDate() - 1)
+  }
+  while (set.has(d.toISOString().slice(0, 10))) {
+    streak++
+    d.setDate(d.getDate() - 1)
+  }
+  return streak
+}
+
 export function useLocalStorage(key, initialValue) {
   const [value, setValue] = useState(() => {
     try {

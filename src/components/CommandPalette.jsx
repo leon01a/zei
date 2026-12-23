@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
   Clapperboard,
+  Flame,
   Heart,
   Hourglass,
   LayoutDashboard,
@@ -39,6 +40,7 @@ export default function CommandPalette({
     { id: 'nav-overview', label: 'Genel Bakış', group: 'Sayfalar', icon: LayoutDashboard, run: () => onNavigate('overview') },
     { id: 'nav-notes', label: 'Notlar', group: 'Sayfalar', icon: StickyNote, run: () => onNavigate('notes') },
     { id: 'nav-memories', label: 'Anılar', group: 'Sayfalar', icon: Heart, run: () => onNavigate('memories') },
+    { id: 'nav-habits', label: 'Alışkanlıklar', group: 'Sayfalar', icon: Flame, run: () => onNavigate('habits') },
     { id: 'nav-countdowns', label: 'Geri Sayım', group: 'Sayfalar', icon: Hourglass, run: () => onNavigate('countdowns') },
     { id: 'nav-media', label: 'İzleme & Okuma Listesi', group: 'Sayfalar', icon: Clapperboard, run: () => onNavigate('media') },
     { id: 'nav-links', label: 'Linkler', group: 'Sayfalar', icon: Link2, run: () => onNavigate('links') },

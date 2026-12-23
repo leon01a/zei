@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   Check,
   Clock,
+  Flame,
   Heart,
   Hourglass,
   Link2,
@@ -24,6 +25,7 @@ export default function Overview({
   profile,
   notes,
   memories,
+  habits,
   countdowns,
   links,
   todos,
@@ -42,6 +44,8 @@ export default function Overview({
   const latestNotes = pinnedNotes.length > 0 ? pinnedNotes : notes.slice(0, 2)
   const latestMemory = memories[0]
   const doneCount = todos.filter((t) => t.done).length
+  const todayIso = new Date().toISOString().slice(0, 10)
+  const habitsDoneToday = (habits || []).filter((h) => h.history?.includes(todayIso)).length
   const nextCountdown = countdowns
     .map((c) => ({ ...c, diff: getCountdownDiff(c.date) }))
     .filter((c) => !c.diff.isPast)
@@ -103,11 +107,11 @@ export default function Overview({
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <button
           onClick={() => onNavigate('notes')}
-          className="glass-card glass-card-hover rounded-xl p-4 text-left cursor-pointer"
+          className="group glass-card glass-card-hover rounded-2xl p-4 text-left cursor-pointer"
         >
           <div className="flex items-center justify-between text-zinc-400 mb-3">
             <span className="text-xs font-medium">Notlar</span>
-            <StickyNote className="w-4 h-4 text-indigo-400" />
+            <StickyNote className="w-4 h-4 accent-text icon-pop" />
           </div>
           <div className="text-2xl font-semibold text-white">{notes.length}</div>
           <div className="text-[11px] text-zinc-500 mt-1">
@@ -116,36 +120,38 @@ export default function Overview({
         </button>
 
         <button
+          onClick={() => onNavigate('habits')}
+          className="group glass-card glass-card-hover rounded-2xl p-4 text-left cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-zinc-400 mb-3">
+            <span className="text-xs font-medium">Alışkanlıklar</span>
+            <Flame className="w-4 h-4 text-amber-400 icon-pop" />
+          </div>
+          <div className="text-2xl font-semibold text-white">
+            {habitsDoneToday}/{(habits || []).length}
+          </div>
+          <div className="text-[11px] text-zinc-500 mt-1">Bugün tamamlandı</div>
+        </button>
+
+        <button
           onClick={() => onNavigate('memories')}
-          className="glass-card glass-card-hover rounded-xl p-4 text-left cursor-pointer"
+          className="group glass-card glass-card-hover rounded-2xl p-4 text-left cursor-pointer"
         >
           <div className="flex items-center justify-between text-zinc-400 mb-3">
             <span className="text-xs font-medium">Anılar</span>
-            <Heart className="w-4 h-4 text-rose-400" />
+            <Heart className="w-4 h-4 text-rose-400 icon-pop" />
           </div>
           <div className="text-2xl font-semibold text-white">{memories.length}</div>
           <div className="text-[11px] text-zinc-500 mt-1">Kayıtlı özel an</div>
         </button>
 
         <button
-          onClick={() => onNavigate('links')}
-          className="glass-card glass-card-hover rounded-xl p-4 text-left cursor-pointer"
-        >
-          <div className="flex items-center justify-between text-zinc-400 mb-3">
-            <span className="text-xs font-medium">Linkler</span>
-            <Link2 className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="text-2xl font-semibold text-white">{links.length}</div>
-          <div className="text-[11px] text-zinc-500 mt-1">Hızlı kısayol</div>
-        </button>
-
-        <button
           onClick={() => onNavigate('tools')}
-          className="glass-card glass-card-hover rounded-xl p-4 text-left cursor-pointer"
+          className="group glass-card glass-card-hover rounded-2xl p-4 text-left cursor-pointer"
         >
           <div className="flex items-center justify-between text-zinc-400 mb-3">
             <span className="text-xs font-medium">Yapılacaklar</span>
-            <Clock className="w-4 h-4 text-amber-400" />
+            <Clock className="w-4 h-4 text-emerald-400 icon-pop" />
           </div>
           <div className="text-2xl font-semibold text-white">
             {doneCount}/{todos.length}

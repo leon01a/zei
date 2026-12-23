@@ -3,6 +3,7 @@ import {
   Clapperboard,
   Cloud,
   CloudOff,
+  Flame,
   Heart,
   Hourglass,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import {
 import {
   ACCENT_THEMES,
   DEFAULT_COUNTDOWNS,
+  DEFAULT_HABITS,
   DEFAULT_LINKS,
   DEFAULT_MEDIA,
   DEFAULT_MEMORIES,
@@ -37,6 +39,7 @@ import AuthScreen from './components/AuthScreen'
 import Overview from './components/Overview'
 import NotesView from './components/NotesView'
 import MemoriesView from './components/MemoriesView'
+import HabitsView from './components/HabitsView'
 import CountdownsView from './components/CountdownsView'
 import MediaView from './components/MediaView'
 import LinksView from './components/LinksView'
@@ -48,6 +51,7 @@ const NAV_ITEMS = [
   { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
   { id: 'notes', label: 'Notlar', icon: StickyNote },
   { id: 'memories', label: 'Anılar', icon: Heart },
+  { id: 'habits', label: 'Alışkanlıklar', icon: Flame },
   { id: 'countdowns', label: 'Geri Sayım', icon: Hourglass },
   { id: 'media', label: 'Liste', icon: Clapperboard },
   { id: 'links', label: 'Linkler', icon: Link2 },
@@ -77,6 +81,7 @@ export default function App() {
   const [profile, setProfile] = useLocalStorage('zei_profile', DEFAULT_PROFILE)
   const [notes, setNotes] = useLocalStorage('zei_notes', DEFAULT_NOTES)
   const [memories, setMemories] = useLocalStorage('zei_memories', DEFAULT_MEMORIES)
+  const [habits, setHabits] = useLocalStorage('zei_habits', DEFAULT_HABITS)
   const [countdowns, setCountdowns] = useLocalStorage('zei_countdowns', DEFAULT_COUNTDOWNS)
   const [media, setMedia] = useLocalStorage('zei_media', DEFAULT_MEDIA)
   const [links, setLinks] = useLocalStorage('zei_links', DEFAULT_LINKS)
@@ -132,6 +137,7 @@ export default function App() {
           if (row.data.profile) setProfile({ ...DEFAULT_PROFILE, ...row.data.profile })
           if (Array.isArray(row.data.notes)) setNotes(row.data.notes)
           if (Array.isArray(row.data.memories)) setMemories(row.data.memories)
+          if (Array.isArray(row.data.habits)) setHabits(row.data.habits)
           if (Array.isArray(row.data.countdowns)) setCountdowns(row.data.countdowns)
           if (Array.isArray(row.data.media)) setMedia(row.data.media)
           if (Array.isArray(row.data.links)) setLinks(row.data.links)
@@ -167,6 +173,7 @@ export default function App() {
         profile,
         notes,
         memories,
+        habits,
         countdowns,
         media,
         links,
@@ -184,7 +191,7 @@ export default function App() {
     }, 800)
 
     return () => clearTimeout(timer)
-  }, [session?.user?.id, remoteLoaded, profile, notes, memories, countdowns, media, links, todos])
+  }, [session?.user?.id, remoteLoaded, profile, notes, memories, habits, countdowns, media, links, todos])
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -206,6 +213,7 @@ export default function App() {
       profile: { ...profile, pin: '' },
       notes,
       memories,
+      habits,
       countdowns,
       media,
       links,
@@ -262,13 +270,20 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row">
+    <div className="min-h-screen flex flex-col md:flex-row relative">
+      {/* Animated Aurora Backdrop */}
+      <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+        <div className="absolute inset-0 bg-grid opacity-70" />
+        <div className="aurora-orb-1 absolute -top-40 left-[12%] w-[36rem] h-[36rem] rounded-full blur-3xl" />
+        <div className="aurora-orb-2 absolute bottom-[-14rem] right-[6%] w-[32rem] h-[32rem] rounded-full blur-3xl" />
+      </div>
+
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:flex-col md:w-60 lg:w-64 shrink-0 border-r border-white/[0.06] bg-zinc-950/60 backdrop-blur-xl p-5 justify-between sticky top-0 h-screen">
+      <aside className="hidden md:flex md:flex-col md:w-60 lg:w-64 shrink-0 border-r border-white/[0.07] bg-zinc-950/55 backdrop-blur-2xl p-5 justify-between sticky top-0 h-screen">
         <div className="space-y-6">
           <div className="flex items-center gap-2.5 px-2">
-            <div className="w-8 h-8 rounded-xl accent-bg flex items-center justify-center shadow-lg">
-              <Sparkles className="w-4 h-4 text-white" />
+            <div className="w-9 h-9 rounded-xl accent-bg flex items-center justify-center shadow-lg animate-float">
+              <Sparkles className="w-4.5 h-4.5 text-white" />
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold tracking-tight text-white truncate">
@@ -284,6 +299,7 @@ export default function App() {
                 )}
                 {syncStatus === 'synced' && (
                   <>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-ring" />
                     <Cloud className="w-2.5 h-2.5 text-emerald-400" />
                     <span className="text-emerald-400/90">Bulut senkron</span>
                   </>
@@ -320,16 +336,19 @@ export default function App() {
                 <button
                   key={id}
                   onClick={() => setActiveTab(id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                  className={`group w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer relative ${
                     active
-                      ? 'bg-white/[0.08] text-white shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+                      ? 'bg-white/[0.09] text-white shadow-sm border border-white/[0.08]'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
                   }`}
                 >
                   <Icon
-                    className={`w-4 h-4 ${active ? 'accent-text' : 'text-zinc-500'}`}
+                    className={`w-4 h-4 icon-pop ${active ? 'accent-text' : 'text-zinc-500'}`}
                   />
                   <span>{label}</span>
+                  {active && (
+                    <span className="ml-auto w-1.5 h-1.5 rounded-full accent-bg" />
+                  )}
                 </button>
               )
             })}
@@ -348,9 +367,9 @@ export default function App() {
           )}
           <button
             onClick={() => setSettingsOpen(true)}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
+            className="group w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="w-4 h-4 icon-spin-subtle" />
             <span>Özelleştir</span>
           </button>
           {isSupabaseConfigured && session && (
@@ -418,6 +437,7 @@ export default function App() {
             profile={profile}
             notes={notes}
             memories={memories}
+            habits={habits}
             countdowns={countdowns}
             links={links}
             todos={todos}
@@ -428,6 +448,9 @@ export default function App() {
         {activeTab === 'notes' && <NotesView notes={notes} setNotes={setNotes} />}
         {activeTab === 'memories' && (
           <MemoriesView memories={memories} setMemories={setMemories} />
+        )}
+        {activeTab === 'habits' && (
+          <HabitsView habits={habits} setHabits={setHabits} />
         )}
         {activeTab === 'countdowns' && (
           <CountdownsView countdowns={countdowns} setCountdowns={setCountdowns} />

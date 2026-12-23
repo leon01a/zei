@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react'
+import AmbientSound from './AmbientSound'
 
 const MODES = [
   { id: 'focus', label: 'Odak', minutes: 25 },
@@ -197,6 +198,8 @@ export default function ToolsView({ todos, setTodos, onExport }) {
           </div>
         </section>
       </div>
+
+      <AmbientSound />
     </div>
   )
 }
