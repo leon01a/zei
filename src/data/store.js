@@ -151,6 +151,21 @@ export const MOOD_OPTIONS = [
 
 export const DEFAULT_JOURNAL = []
 
+export const DEFAULT_VAULT = null
+
+export const DEFAULT_BOARD = {
+  strokes: [],
+  stickies: [],
+}
+
+export const DEFAULT_ARCADE_SCORES = {
+  g2048: 0,
+  reactionBest: null,
+  snake: 0,
+}
+
+export const DEFAULT_CUSTOM_PAGES = []
+
 export function useLocalStorage(key, initialValue) {
   const [value, setValue] = useState(() => {
     try {

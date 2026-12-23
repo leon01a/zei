@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Check,
   Image as ImageIcon,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import {
   ACCENT_OPTIONS,
+  CANVAS_EFFECT_OPTIONS,
   CARD_STYLES,
   DEFAULT_APPEARANCE,
   DENSITY_OPTIONS,
@@ -70,6 +71,11 @@ export default function AppearanceStudio({
   const [pinDraft, setPinDraft] = useState('')
   const [wallpaperInput, setWallpaperInput] = useState(appearance.wallpaperUrl || '')
   const [wallpaperError, setWallpaperError] = useState('')
+
+  useEffect(() => {
+    setWallpaperInput(appearance.wallpaperUrl || '')
+    setWallpaperError('')
+  }, [appearance.wallpaperUrl, open])
 
   if (!open) return null
 
@@ -558,6 +564,62 @@ export default function AppearanceStudio({
                       onUpdateAppearance({ presetId: 'custom', auroraIntensity: v })
                     }
                   />
+                )}
+              </div>
+
+              {/* Interactive Canvas Effects */}
+              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-3">
+                <div>
+                  <h3 className="text-xs font-semibold text-zinc-200">
+                    İnteraktif Canvas Efektleri
+                  </h3>
+                  <p className="text-[11px] text-zinc-500">
+                    Seçili tema rengine uyumlu gerçek zamanlı arka plan animasyonu.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                  {CANVAS_EFFECT_OPTIONS.map((opt) => {
+                    const active = (appearance.canvasEffect || 'none') === opt.id
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          onUpdateAppearance({ canvasEffect: opt.id })
+                        }
+                        className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
+                          active
+                            ? 'accent-soft'
+                            : 'bg-white/[0.03] border-white/[0.07] text-zinc-400 hover:text-white hover:border-white/20'
+                        }`}
+                      >
+                        <div className="text-[11px] font-semibold text-white truncate">
+                          {opt.label}
+                        </div>
+                        <div className="text-[10px] text-zinc-400 mt-0.5 line-clamp-1">
+                          {opt.desc}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+                {appearance.canvasEffect && appearance.canvasEffect !== 'none' && (
+                  <div className="pt-1">
+                    {appearance.reducedMotion ? (
+                      <p className="text-[11px] text-amber-300/90">
+                        Hareket azaltma aktif olduğu için efekt şu an durduruldu.
+                      </p>
+                    ) : (
+                      <SliderRow
+                        label="Efekt Yoğunluğu"
+                        value={appearance.canvasIntensity ?? 70}
+                        unit="%"
+                        min={20}
+                        max={100}
+                        onChange={(v) => onUpdateAppearance({ canvasIntensity: v })}
+                      />
+                    )}
+                  </div>
                 )}
               </div>
 

@@ -4,14 +4,19 @@ import {
   BookHeart,
   Clapperboard,
   CreditCard,
+  FilePlus2,
+  Gamepad2,
   Heart,
   Hourglass,
   LayoutDashboard,
   Link2,
   Lock,
+  Palette,
+  PenTool,
   Search,
-  Settings,
+  ShieldCheck,
   StickyNote,
+  TrendingUp,
   Wrench,
 } from 'lucide-react'
 
@@ -20,10 +25,14 @@ export default function CommandPalette({
   onClose,
   onNavigate,
   onOpenSettings,
+  onOpenNewPage,
   onLock,
   hasPin,
-  notes,
-  links,
+  notes = [],
+  links = [],
+  media = [],
+  subscriptions = [],
+  customPages = [],
 }) {
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
@@ -38,7 +47,7 @@ export default function CommandPalette({
   }, [open])
 
   const filtered = useMemo(() => {
-    const actions = [
+    const baseActions = [
       { id: 'nav-overview', label: 'Genel Bakış', group: 'Sayfalar', icon: LayoutDashboard, run: () => onNavigate('overview') },
       { id: 'nav-notes', label: 'Notlar', group: 'Sayfalar', icon: StickyNote, run: () => onNavigate('notes') },
       { id: 'nav-journal', label: 'Günlük & Ruh Hâli', group: 'Sayfalar', icon: BookHeart, run: () => onNavigate('journal') },
@@ -46,36 +55,87 @@ export default function CommandPalette({
       { id: 'nav-countdowns', label: 'Geri Sayım', group: 'Sayfalar', icon: Hourglass, run: () => onNavigate('countdowns') },
       { id: 'nav-media', label: 'İzleme & Okuma Listesi', group: 'Sayfalar', icon: Clapperboard, run: () => onNavigate('media') },
       { id: 'nav-subscriptions', label: 'Abonelikler', group: 'Sayfalar', icon: CreditCard, run: () => onNavigate('subscriptions') },
+      { id: 'nav-markets', label: 'Piyasalar & Çevirici', group: 'Sayfalar', icon: TrendingUp, run: () => onNavigate('markets') },
       { id: 'nav-links', label: 'Linkler', group: 'Sayfalar', icon: Link2, run: () => onNavigate('links') },
+      { id: 'nav-board', label: 'Fikir Panosu', group: 'Sayfalar', icon: PenTool, run: () => onNavigate('board') },
+      { id: 'nav-vault', label: 'Şifreli Kasa', group: 'Sayfalar', icon: ShieldCheck, run: () => onNavigate('vault') },
+      { id: 'nav-arcade', label: 'Oyun Köşesi', group: 'Sayfalar', icon: Gamepad2, run: () => onNavigate('arcade') },
       { id: 'nav-tools', label: 'Araçlar', group: 'Sayfalar', icon: Wrench, run: () => onNavigate('tools') },
-      { id: 'act-settings', label: 'Görünüm & Özelleştirme Stüdyosu', group: 'Hızlı İşlemler', icon: Settings, run: onOpenSettings },
+      ...customPages.map((p) => ({
+        id: `custom-${p.id}`,
+        label: `${p.emoji || '📌'} ${p.title}`,
+        group: 'Özel Sayfalar',
+        icon: LayoutDashboard,
+        run: () => onNavigate(`custom:${p.id}`),
+      })),
+      ...(onOpenNewPage
+        ? [{ id: 'act-new-page', label: 'Yeni Özel Sayfa Oluştur', group: 'Hızlı İşlemler', icon: FilePlus2, run: onOpenNewPage }]
+        : []),
+      { id: 'act-settings', label: 'Görünüm & Özelleştirme Stüdyosu', group: 'Hızlı İşlemler', icon: Palette, run: onOpenSettings },
       ...(hasPin
         ? [{ id: 'act-lock', label: 'Ekranı Kilitle', group: 'Hızlı İşlemler', icon: Lock, run: onLock }]
         : []),
-      ...notes.slice(0, 8).map((n) => ({
+    ]
+
+    const dataItems = [
+      ...notes.map((n) => ({
         id: `note-${n.id}`,
         label: n.title,
+        searchText: `${n.title || ''} ${n.content || ''} ${n.tag || ''}`,
         group: 'Notlar',
         icon: StickyNote,
         run: () => onNavigate('notes'),
       })),
-      ...links.slice(0, 8).map((l) => ({
+      ...links.map((l) => ({
         id: `link-${l.id}`,
         label: `${l.name} — bağlantıyı aç`,
+        searchText: `${l.name || ''} ${l.url || ''} ${l.category || ''}`,
         group: 'Linkler',
         icon: Link2,
         run: () => window.open(l.url, '_blank', 'noreferrer'),
       })),
+      ...media.map((m) => ({
+        id: `media-${m.id}`,
+        label: `${m.title} (${m.type})`,
+        searchText: `${m.title || ''} ${m.type || ''} ${m.note || ''}`,
+        group: 'Liste',
+        icon: Clapperboard,
+        run: () => onNavigate('media'),
+      })),
+      ...subscriptions.map((s) => ({
+        id: `sub-${s.id}`,
+        label: `${s.name} — ${s.price} ${s.currency || '₺'}`,
+        searchText: `${s.name || ''} ${s.category || ''}`,
+        group: 'Abonelikler',
+        icon: CreditCard,
+        run: () => onNavigate('subscriptions'),
+      })),
     ]
 
     const q = query.trim().toLowerCase()
-    return q
-      ? actions.filter(
-          (a) =>
-            a.label.toLowerCase().includes(q) || a.group.toLowerCase().includes(q)
-        )
-      : actions.slice(0, 11)
-  }, [query, hasPin, notes, links, onNavigate, onOpenSettings, onLock])
+    if (!q) return baseActions.slice(0, 14)
+
+    const matchedActions = baseActions.filter(
+      (a) => a.label.toLowerCase().includes(q) || a.group.toLowerCase().includes(q)
+    )
+    const matchedData = dataItems.filter(
+      (d) =>
+        d.searchText.toLowerCase().includes(q) || d.group.toLowerCase().includes(q)
+    )
+    return [...matchedActions, ...matchedData].slice(0, 18)
+  }, [
+    query,
+    hasPin,
+    notes,
+    links,
+    media,
+    subscriptions,
+    customPages,
+    onNavigate,
+    onOpenSettings,
+    onOpenNewPage,
+    onLock,
+  ])
 
   useEffect(() => {
     setActiveIndex(0)
@@ -106,7 +166,7 @@ export default function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] bg-black/75 backdrop-blur-sm p-4"
       onClick={onClose}
     >
       <div
@@ -121,7 +181,7 @@ export default function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Sayfa, not veya link ara..."
+            placeholder="Sayfa, not, film, abonelik veya link ara..."
             className="flex-1 bg-transparent text-sm text-white placeholder:text-zinc-500 outline-none"
           />
           <kbd className="text-[10px] font-mono text-zinc-400 bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 rounded">
@@ -139,7 +199,9 @@ export default function CommandPalette({
                 onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => handleSelect(action)}
                 className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl transition-colors text-left cursor-pointer group ${
-                  isActive ? 'accent-soft border' : 'hover:bg-white/[0.07] border border-transparent'
+                  isActive
+                    ? 'accent-soft border'
+                    : 'hover:bg-white/[0.07] border border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">

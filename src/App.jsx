@@ -5,6 +5,7 @@ import {
   Cloud,
   CloudOff,
   CreditCard,
+  Gamepad2,
   Heart,
   Hourglass,
   LayoutDashboard,
@@ -12,15 +13,24 @@ import {
   Loader2,
   Lock,
   LogOut,
+  Menu,
   Palette,
+  PenTool,
+  Plus,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
   StickyNote,
+  TrendingUp,
   Wrench,
+  X,
 } from 'lucide-react'
 import {
+  DEFAULT_ARCADE_SCORES,
+  DEFAULT_BOARD,
   DEFAULT_COUNTDOWNS,
+  DEFAULT_CUSTOM_PAGES,
   DEFAULT_JOURNAL,
   DEFAULT_LINKS,
   DEFAULT_MEDIA,
@@ -28,6 +38,7 @@ import {
   DEFAULT_NOTES,
   DEFAULT_SUBSCRIPTIONS,
   DEFAULT_TODOS,
+  DEFAULT_VAULT,
   useLocalStorage,
 } from './data/store'
 import {
@@ -54,21 +65,56 @@ import MemoriesView from './components/MemoriesView'
 import CountdownsView from './components/CountdownsView'
 import MediaView from './components/MediaView'
 import SubscriptionsView from './components/SubscriptionsView'
+import MarketsView from './components/MarketsView'
 import LinksView from './components/LinksView'
+import BoardView from './components/BoardView'
+import VaultView from './components/VaultView'
+import ArcadeView from './components/ArcadeView'
 import ToolsView from './components/ToolsView'
+import CustomPageView from './components/CustomPageView'
+import NewCustomPageModal from './components/NewCustomPageModal'
 import CommandPalette from './components/CommandPalette'
 import AppearanceStudio from './components/AppearanceStudio'
 import LockScreen from './components/LockScreen'
 
-const NAV_ITEMS = [
-  { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
+const NAV_GROUPS = [
+  {
+    id: 'main',
+    title: 'Ana Alan',
+    items: [
+      { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
+      { id: 'notes', label: 'Notlar', icon: StickyNote },
+      { id: 'journal', label: 'Günlük', icon: BookHeart },
+      { id: 'memories', label: 'Anılar', icon: Heart },
+      { id: 'countdowns', label: 'Geri Sayım', icon: Hourglass },
+    ],
+  },
+  {
+    id: 'life',
+    title: 'Yaşam & Takip',
+    items: [
+      { id: 'media', label: 'Liste', icon: Clapperboard },
+      { id: 'subscriptions', label: 'Abonelikler', icon: CreditCard },
+      { id: 'markets', label: 'Piyasalar', icon: TrendingUp },
+      { id: 'links', label: 'Linkler', icon: Link2 },
+    ],
+  },
+  {
+    id: 'studio',
+    title: 'Stüdyo & Araçlar',
+    items: [
+      { id: 'board', label: 'Fikir Panosu', icon: PenTool },
+      { id: 'vault', label: 'Kasa', icon: ShieldCheck },
+      { id: 'arcade', label: 'Oyunlar', icon: Gamepad2 },
+      { id: 'tools', label: 'Araçlar', icon: Wrench },
+    ],
+  },
+]
+
+const MOBILE_PRIMARY_TABS = [
+  { id: 'overview', label: 'Genel', icon: LayoutDashboard },
   { id: 'notes', label: 'Notlar', icon: StickyNote },
   { id: 'journal', label: 'Günlük', icon: BookHeart },
-  { id: 'memories', label: 'Anılar', icon: Heart },
-  { id: 'countdowns', label: 'Geri Sayım', icon: Hourglass },
-  { id: 'media', label: 'Liste', icon: Clapperboard },
-  { id: 'subscriptions', label: 'Abonelikler', icon: CreditCard },
-  { id: 'links', label: 'Linkler', icon: Link2 },
   { id: 'tools', label: 'Araçlar', icon: Wrench },
 ]
 
@@ -88,6 +134,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('overview')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [newPageOpen, setNewPageOpen] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const [session, setSession] = useState(null)
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured)
@@ -110,6 +158,16 @@ export default function App() {
   )
   const [links, setLinks] = useLocalStorage('zei_links', DEFAULT_LINKS)
   const [todos, setTodos] = useLocalStorage('zei_todos', DEFAULT_TODOS)
+  const [vault, setVault] = useLocalStorage('zei_vault', DEFAULT_VAULT)
+  const [board, setBoard] = useLocalStorage('zei_board', DEFAULT_BOARD)
+  const [arcadeScores, setArcadeScores] = useLocalStorage(
+    'zei_arcade_scores',
+    DEFAULT_ARCADE_SCORES
+  )
+  const [customPages, setCustomPages] = useLocalStorage(
+    'zei_custom_pages',
+    DEFAULT_CUSTOM_PAGES
+  )
 
   const [unlocked, setUnlocked] = useState(() => !profile?.pin)
 
@@ -162,7 +220,7 @@ export default function App() {
     }
   }, [])
 
-  // Load remote data after sign-in (with safe guard against overwriting cloud on load failure)
+  // Load remote data after sign-in
   useEffect(() => {
     if (!isSupabaseConfigured || !session?.user?.id) return
     let cancelled = false
@@ -194,6 +252,12 @@ export default function App() {
           if (Array.isArray(row.data.subscriptions)) setSubscriptions(row.data.subscriptions)
           if (Array.isArray(row.data.links)) setLinks(row.data.links)
           if (Array.isArray(row.data.todos)) setTodos(row.data.todos)
+          if (row.data.vault !== undefined) setVault(row.data.vault)
+          if (row.data.board && typeof row.data.board === 'object') setBoard(row.data.board)
+          if (row.data.arcadeScores && typeof row.data.arcadeScores === 'object') {
+            setArcadeScores({ ...DEFAULT_ARCADE_SCORES, ...row.data.arcadeScores })
+          }
+          if (Array.isArray(row.data.customPages)) setCustomPages(row.data.customPages)
         }
         remoteLoadFailedRef.current = false
         setRemoteLoaded(true)
@@ -213,7 +277,7 @@ export default function App() {
     }
   }, [session?.user?.id, retryCount])
 
-  // Debounced auto-save to Supabase (skipped if initial load failed so cloud data is never overwritten)
+  // Debounced auto-save to Supabase
   useEffect(() => {
     if (!isSupabaseConfigured || !session?.user?.id || !remoteLoaded) return
     if (remoteLoadFailedRef.current) return
@@ -234,6 +298,10 @@ export default function App() {
         subscriptions,
         links,
         todos,
+        vault,
+        board,
+        arcadeScores,
+        customPages,
       })
         .then(() => {
           setSyncError('')
@@ -260,6 +328,10 @@ export default function App() {
     subscriptions,
     links,
     todos,
+    vault,
+    board,
+    arcadeScores,
+    customPages,
   ])
 
   useEffect(() => {
@@ -270,6 +342,8 @@ export default function App() {
       } else if (e.key === 'Escape') {
         setPaletteOpen(false)
         setSettingsOpen(false)
+        setNewPageOpen(false)
+        setMobileMenuOpen(false)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -317,6 +391,30 @@ export default function App() {
     }))
   }, [setProfile])
 
+  function handleNavigate(nextTab) {
+    setActiveTab(nextTab)
+    setMobileMenuOpen(false)
+  }
+
+  function handleCreateCustomPage(page) {
+    setCustomPages((prev) => [...(Array.isArray(prev) ? prev : []), page])
+    setActiveTab(`custom:${page.id}`)
+    setMobileMenuOpen(false)
+  }
+
+  function handleUpdateCustomPage(updated) {
+    setCustomPages((prev) =>
+      (Array.isArray(prev) ? prev : []).map((p) => (p.id === updated.id ? updated : p))
+    )
+  }
+
+  function handleDeleteCustomPage(id) {
+    setCustomPages((prev) => (Array.isArray(prev) ? prev : []).filter((p) => p.id !== id))
+    if (activeTab === `custom:${id}`) {
+      setActiveTab('overview')
+    }
+  }
+
   function handleRetrySync() {
     setRemoteLoaded(false)
     setRetryCount((c) => c + 1)
@@ -334,6 +432,10 @@ export default function App() {
       subscriptions,
       links,
       todos,
+      vault,
+      board,
+      arcadeScores,
+      customPages,
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
@@ -362,6 +464,10 @@ export default function App() {
         'subscriptions',
         'links',
         'todos',
+        'vault',
+        'board',
+        'arcadeScores',
+        'customPages',
         'profile',
       ]
       const hasKnown = knownKeys.some((k) => k in data)
@@ -377,6 +483,12 @@ export default function App() {
       if (Array.isArray(data.subscriptions)) setSubscriptions(data.subscriptions)
       if (Array.isArray(data.links)) setLinks(data.links)
       if (Array.isArray(data.todos)) setTodos(data.todos)
+      if (data.vault !== undefined) setVault(data.vault)
+      if (data.board && typeof data.board === 'object') setBoard(data.board)
+      if (data.arcadeScores && typeof data.arcadeScores === 'object') {
+        setArcadeScores({ ...DEFAULT_ARCADE_SCORES, ...data.arcadeScores })
+      }
+      if (Array.isArray(data.customPages)) setCustomPages(data.customPages)
       if (data.profile && typeof data.profile === 'object' && !Array.isArray(data.profile)) {
         setProfile((prev) => {
           const current = { ...DEFAULT_PROFILE, ...(prev || {}) }
@@ -437,6 +549,97 @@ export default function App() {
   }
 
   const isFloatingSidebar = appearance.sidebarStyle === 'floating'
+  const activeCustomPage = activeTab.startsWith('custom:')
+    ? customPages.find((p) => `custom:${p.id}` === activeTab)
+    : null
+  const isMenuTabActive =
+    !MOBILE_PRIMARY_TABS.some((t) => t.id === activeTab) || mobileMenuOpen
+
+  function renderNavGroups(onItemClick) {
+    return (
+      <div className="space-y-4">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.id} className="space-y-1">
+            <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              {group.title}
+            </div>
+            {group.items.map(({ id, label, icon: Icon }) => {
+              const active = activeTab === id
+              return (
+                <button
+                  key={id}
+                  onClick={() => onItemClick(id)}
+                  className={`group w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer relative ${
+                    active
+                      ? 'bg-white/[0.09] text-white shadow-sm border border-white/[0.08]'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 icon-pop ${active ? 'accent-text' : 'text-zinc-500'}`}
+                  />
+                  <span>{label}</span>
+                  {active && (
+                    <span className="ml-auto w-1.5 h-1.5 rounded-full accent-bg" />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+
+        {/* Custom Pages Section */}
+        <div className="space-y-1">
+          <div className="px-3 flex items-center justify-between">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              Özel Sayfalar
+            </span>
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false)
+                setNewPageOpen(true)
+              }}
+              className="p-0.5 rounded-md text-zinc-500 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+              title="Yeni özel sayfa"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {customPages.map((p) => {
+            const tabId = `custom:${p.id}`
+            const active = activeTab === tabId
+            return (
+              <button
+                key={p.id}
+                onClick={() => onItemClick(tabId)}
+                className={`group w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                  active
+                    ? 'bg-white/[0.09] text-white shadow-sm border border-white/[0.08]'
+                    : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
+                }`}
+              >
+                <span className="text-sm leading-none">{p.emoji || '📌'}</span>
+                <span className="truncate">{p.title}</span>
+                {active && (
+                  <span className="ml-auto w-1.5 h-1.5 rounded-full accent-bg shrink-0" />
+                )}
+              </button>
+            )
+          })}
+          <button
+            onClick={() => {
+              setMobileMenuOpen(false)
+              setNewPageOpen(true)
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04] transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 accent-text" />
+            <span>Yeni Sayfa Ekle</span>
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row relative">
@@ -444,7 +647,7 @@ export default function App() {
 
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden md:flex md:flex-col md:w-60 lg:w-64 shrink-0 backdrop-blur-2xl p-5 justify-between sticky transition-all duration-300 ${
+        className={`hidden md:flex md:flex-col md:w-60 lg:w-64 shrink-0 backdrop-blur-2xl p-4 justify-between sticky transition-all duration-300 ${
           isFloatingSidebar
             ? 'glass-card md:m-4 md:h-[calc(100vh-2rem)] md:top-4 shadow-2xl'
             : 'border-r border-white/[0.07] top-0 h-screen'
@@ -455,8 +658,8 @@ export default function App() {
             : { backgroundColor: 'color-mix(in srgb, var(--bg-base) 74%, transparent)' }
         }
       >
-        <div className="space-y-5 overflow-y-auto no-scrollbar pr-0.5">
-          <div className="flex items-center gap-2.5 px-2">
+        <div className="flex flex-col min-h-0 flex-1 space-y-4">
+          <div className="flex items-center gap-2.5 px-2 shrink-0">
             <div className="w-9 h-9 rounded-xl accent-bg flex items-center justify-center shadow-lg animate-float shrink-0">
               <Sparkles className="w-4.5 h-4.5" />
             </div>
@@ -496,7 +699,7 @@ export default function App() {
 
           <button
             onClick={() => setPaletteOpen(true)}
-            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.07] text-xs text-zinc-400 transition-colors cursor-pointer"
+            className="w-full shrink-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.07] text-xs text-zinc-400 transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2">
               <Search className="w-3.5 h-3.5" />
@@ -507,37 +710,16 @@ export default function App() {
             </kbd>
           </button>
 
-          <nav className="space-y-1">
-            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-              const active = activeTab === id
-              return (
-                <button
-                  key={id}
-                  onClick={() => setActiveTab(id)}
-                  className={`group w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer relative ${
-                    active
-                      ? 'bg-white/[0.09] text-white shadow-sm border border-white/[0.08]'
-                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
-                  }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 icon-pop ${active ? 'accent-text' : 'text-zinc-500'}`}
-                  />
-                  <span>{label}</span>
-                  {active && (
-                    <span className="ml-auto w-1.5 h-1.5 rounded-full accent-bg" />
-                  )}
-                </button>
-              )
-            })}
+          <nav className="flex-1 overflow-y-auto no-scrollbar pr-0.5">
+            {renderNavGroups(handleNavigate)}
           </nav>
         </div>
 
-        <div className="space-y-1 pt-3 border-t border-white/[0.06]">
+        <div className="space-y-1 pt-3 border-t border-white/[0.06] shrink-0">
           {safeProfile.pin && (
             <button
               onClick={() => setUnlocked(false)}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
             >
               <Lock className="w-4 h-4" />
               <span>Kilitle</span>
@@ -545,7 +727,7 @@ export default function App() {
           )}
           <button
             onClick={() => setSettingsOpen(true)}
-            className="group w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
+            className="group w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
             <Palette className="w-4 h-4 icon-pop accent-text" />
             <span>Görünüm & Ayarlar</span>
@@ -553,7 +735,7 @@ export default function App() {
           {isSupabaseConfigured && session && (
             <button
               onClick={handleSignOut}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Çıkış Yap</span>
@@ -627,7 +809,7 @@ export default function App() {
             links={links}
             todos={todos}
             setTodos={setTodos}
-            onNavigate={setActiveTab}
+            onNavigate={handleNavigate}
           />
         )}
         {activeTab === 'notes' && <NotesView notes={notes} setNotes={setNotes} />}
@@ -647,7 +829,13 @@ export default function App() {
             setSubscriptions={setSubscriptions}
           />
         )}
+        {activeTab === 'markets' && <MarketsView />}
         {activeTab === 'links' && <LinksView links={links} setLinks={setLinks} />}
+        {activeTab === 'board' && <BoardView board={board} setBoard={setBoard} />}
+        {activeTab === 'vault' && <VaultView vault={vault} setVault={setVault} />}
+        {activeTab === 'arcade' && (
+          <ArcadeView scores={arcadeScores} setScores={setArcadeScores} />
+        )}
         {activeTab === 'tools' && (
           <ToolsView
             profile={safeProfile}
@@ -658,43 +846,107 @@ export default function App() {
             onImport={handleImport}
           />
         )}
+        {activeCustomPage && (
+          <CustomPageView
+            page={activeCustomPage}
+            onUpdatePage={handleUpdateCustomPage}
+            onDeletePage={handleDeleteCustomPage}
+          />
+        )}
       </main>
 
-      {/* Mobile Bottom Nav */}
+      {/* Mobile Bottom Nav (Clean 5-item bar) */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-white/[0.08] backdrop-blur-xl px-2 py-2 flex justify-start sm:justify-around gap-1 overflow-x-auto no-scrollbar"
-        style={{ backgroundColor: 'color-mix(in srgb, var(--bg-base) 90%, transparent)' }}
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-white/[0.08] backdrop-blur-xl px-2 py-2 flex justify-around"
+        style={{ backgroundColor: 'color-mix(in srgb, var(--bg-base) 92%, transparent)' }}
       >
-        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-          const active = activeTab === id
+        {MOBILE_PRIMARY_TABS.map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id && !mobileMenuOpen
           return (
             <button
               key={id}
-              onClick={() => setActiveTab(id)}
-              className={`flex flex-col items-center gap-1 min-w-[58px] px-2 py-1 rounded-lg text-[10px] font-medium transition-colors cursor-pointer shrink-0 ${
+              onClick={() => handleNavigate(id)}
+              className={`flex flex-col items-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-colors cursor-pointer ${
                 active ? 'accent-text' : 'text-zinc-500'
               }`}
             >
-              <Icon className="w-4 h-4" />
-              <span>{label.split(' ')[0]}</span>
+              <Icon className="w-4.5 h-4.5" />
+              <span>{label}</span>
             </button>
           )
         })}
+        <button
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          className={`flex flex-col items-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-colors cursor-pointer ${
+            isMenuTabActive ? 'accent-text' : 'text-zinc-500'
+          }`}
+        >
+          <Menu className="w-4.5 h-4.5" />
+          <span>Menü</span>
+        </button>
       </nav>
+
+      {/* Mobile Slide-Up Menu Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-end"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="glass-card w-full max-h-[82vh] overflow-y-auto rounded-t-3xl border-t border-white/12 p-5 pb-24 space-y-4 animate-fade-up"
+            style={{ backgroundColor: 'color-mix(in srgb, var(--bg-base) 95%, transparent)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
+              <span className="text-sm font-semibold text-white">Tüm Bölümler</span>
+              <button
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white bg-white/[0.05] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {renderNavGroups(handleNavigate)}
+            <div className="pt-3 border-t border-white/[0.08]">
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  setSettingsOpen(true)
+                }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium accent-soft border cursor-pointer"
+              >
+                <Palette className="w-4 h-4" />
+                <span>Görünüm & Ayarlar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Command Palette */}
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        onNavigate={setActiveTab}
+        onNavigate={handleNavigate}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenNewPage={() => setNewPageOpen(true)}
         onLock={() => setUnlocked(false)}
         hasPin={Boolean(safeProfile.pin)}
         notes={notes}
         links={links}
+        media={media}
+        subscriptions={subscriptions}
+        customPages={customPages}
       />
 
-      {/* Appearance Studio v2 */}
+      {/* New Custom Page Modal */}
+      <NewCustomPageModal
+        open={newPageOpen}
+        onClose={() => setNewPageOpen(false)}
+        onCreate={handleCreateCustomPage}
+      />
+
+      {/* Appearance Studio v3 */}
       <AppearanceStudio
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}

@@ -1,4 +1,5 @@
-import { WALLPAPER_PRESETS, isValidImageUrl } from '../data/appearance'
+import { WALLPAPER_PRESETS, getActiveAccentHex, isValidImageUrl } from '../data/appearance'
+import CanvasBackdrop from './CanvasBackdrop'
 
 export default function Backdrop({ appearance }) {
   const preset = WALLPAPER_PRESETS.find((w) => w.id === appearance?.wallpaperPreset)
@@ -58,6 +59,14 @@ export default function Backdrop({ appearance }) {
           <div className="aurora-orb-2 absolute bottom-[-14rem] right-[6%] w-[32rem] h-[32rem] rounded-full blur-3xl" />
         </div>
       )}
+
+      {/* Interactive Canvas Layer */}
+      <CanvasBackdrop
+        effect={appearance?.canvasEffect}
+        intensity={appearance?.canvasIntensity}
+        accentHex={getActiveAccentHex(appearance || {})}
+        reducedMotion={Boolean(appearance?.reducedMotion)}
+      />
     </div>
   )
 }

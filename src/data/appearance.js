@@ -18,8 +18,18 @@ export const DEFAULT_APPEARANCE = {
   wallpaperUrl: '',
   wallpaperDim: 62, // 25..85
   wallpaperBlur: 4, // 0..20
+  canvasEffect: 'none', // 'none' | 'constellation' | 'stars' | 'matrix' | 'waves'
+  canvasIntensity: 70, // 20..100
   reducedMotion: false,
 }
+
+export const CANVAS_EFFECT_OPTIONS = [
+  { id: 'none', label: 'Kapalı', desc: 'Sade arka plan' },
+  { id: 'constellation', label: 'Yıldız Ağı', desc: 'Fareye bağlanan noktalar' },
+  { id: 'stars', label: 'Kayan Yıldızlar', desc: 'Parlayan gökyüzü' },
+  { id: 'matrix', label: 'Dijital Yağmur', desc: 'Temalı veri akışı' },
+  { id: 'waves', label: 'Dalga Akışı', desc: 'Yumuşak parçacık dalgaları' },
+]
 
 export const ACCENT_OPTIONS = [
   { id: 'indigo', label: 'İndigo', hex: '#6366f1' },
@@ -386,6 +396,15 @@ export function normalizeAppearance(raw, legacyAccent) {
   )
   merged.wallpaperDim = clamp(merged.wallpaperDim, 25, 85, DEFAULT_APPEARANCE.wallpaperDim)
   merged.wallpaperBlur = clamp(merged.wallpaperBlur, 0, 20, DEFAULT_APPEARANCE.wallpaperBlur)
+  merged.canvasIntensity = clamp(
+    merged.canvasIntensity,
+    20,
+    100,
+    DEFAULT_APPEARANCE.canvasIntensity
+  )
+  if (!CANVAS_EFFECT_OPTIONS.some((c) => c.id === merged.canvasEffect)) {
+    merged.canvasEffect = DEFAULT_APPEARANCE.canvasEffect
+  }
   merged.auroraEnabled = Boolean(merged.auroraEnabled)
   merged.reducedMotion = Boolean(merged.reducedMotion)
 

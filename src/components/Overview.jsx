@@ -37,6 +37,7 @@ import {
   normalizeHomeLayout,
 } from '../data/homeLayout'
 import WeatherWidget from './WeatherWidget'
+import MarketsWidget from './MarketsWidget'
 
 function getGreeting(hour) {
   if (hour >= 5 && hour < 12) return 'Günaydın'
@@ -562,6 +563,9 @@ export default function Overview({
             )}
           </section>
         )
+
+      case 'markets':
+        return <MarketsWidget onOpenMarkets={() => onNavigate('markets')} />
 
       case 'weather':
         return (
