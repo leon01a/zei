@@ -3,6 +3,7 @@ import {
   Clapperboard,
   Cloud,
   CloudOff,
+  CreditCard,
   Heart,
   Hourglass,
   LayoutDashboard,
@@ -24,6 +25,7 @@ import {
   DEFAULT_MEDIA,
   DEFAULT_MEMORIES,
   DEFAULT_NOTES,
+  DEFAULT_SUBSCRIPTIONS,
   DEFAULT_TODOS,
   useLocalStorage,
 } from './data/store'
@@ -39,6 +41,7 @@ import NotesView from './components/NotesView'
 import MemoriesView from './components/MemoriesView'
 import CountdownsView from './components/CountdownsView'
 import MediaView from './components/MediaView'
+import SubscriptionsView from './components/SubscriptionsView'
 import LinksView from './components/LinksView'
 import ToolsView from './components/ToolsView'
 import CommandPalette from './components/CommandPalette'
@@ -50,6 +53,7 @@ const NAV_ITEMS = [
   { id: 'memories', label: 'Anılar', icon: Heart },
   { id: 'countdowns', label: 'Geri Sayım', icon: Hourglass },
   { id: 'media', label: 'Liste', icon: Clapperboard },
+  { id: 'subscriptions', label: 'Abonelikler', icon: CreditCard },
   { id: 'links', label: 'Linkler', icon: Link2 },
   { id: 'tools', label: 'Araçlar', icon: Wrench },
 ]
@@ -60,6 +64,8 @@ const DEFAULT_PROFILE = {
   subtitle: 'Notlarını, özel anılarını, hızlı linklerini ve günlük araçlarını tek yerde tut.',
   accent: 'indigo',
   pin: '',
+  city: 'İstanbul',
+  musicUrl: '',
 }
 
 export default function App() {
@@ -79,6 +85,10 @@ export default function App() {
   const [memories, setMemories] = useLocalStorage('zei_memories', DEFAULT_MEMORIES)
   const [countdowns, setCountdowns] = useLocalStorage('zei_countdowns', DEFAULT_COUNTDOWNS)
   const [media, setMedia] = useLocalStorage('zei_media', DEFAULT_MEDIA)
+  const [subscriptions, setSubscriptions] = useLocalStorage(
+    'zei_subscriptions',
+    DEFAULT_SUBSCRIPTIONS
+  )
   const [links, setLinks] = useLocalStorage('zei_links', DEFAULT_LINKS)
   const [todos, setTodos] = useLocalStorage('zei_todos', DEFAULT_TODOS)
 
@@ -134,6 +144,7 @@ export default function App() {
           if (Array.isArray(row.data.memories)) setMemories(row.data.memories)
           if (Array.isArray(row.data.countdowns)) setCountdowns(row.data.countdowns)
           if (Array.isArray(row.data.media)) setMedia(row.data.media)
+          if (Array.isArray(row.data.subscriptions)) setSubscriptions(row.data.subscriptions)
           if (Array.isArray(row.data.links)) setLinks(row.data.links)
           if (Array.isArray(row.data.todos)) setTodos(row.data.todos)
         }
@@ -169,6 +180,7 @@ export default function App() {
         memories,
         countdowns,
         media,
+        subscriptions,
         links,
         todos,
       })
@@ -184,7 +196,18 @@ export default function App() {
     }, 800)
 
     return () => clearTimeout(timer)
-  }, [session?.user?.id, remoteLoaded, profile, notes, memories, countdowns, media, links, todos])
+  }, [
+    session?.user?.id,
+    remoteLoaded,
+    profile,
+    notes,
+    memories,
+    countdowns,
+    media,
+    subscriptions,
+    links,
+    todos,
+  ])
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -200,6 +223,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  function handleUpdateProfile(patch) {
+    setProfile((prev) => ({ ...prev, ...patch }))
+  }
+
   function handleExport() {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -208,6 +235,7 @@ export default function App() {
       memories,
       countdowns,
       media,
+      subscriptions,
       links,
       todos,
     }
@@ -220,6 +248,49 @@ export default function App() {
     a.download = `${profile.siteName || 'zei'}-yedek.json`
     a.click()
     URL.revokeObjectURL(url)
+  }
+
+  async function handleImport(file) {
+    try {
+      const text = await file.text()
+      const data = JSON.parse(text)
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return { ok: false, message: 'Geçersiz yedek dosyası.' }
+      }
+      const knownKeys = [
+        'notes',
+        'memories',
+        'countdowns',
+        'media',
+        'subscriptions',
+        'links',
+        'todos',
+        'profile',
+      ]
+      const hasKnown = knownKeys.some((k) => k in data)
+      if (!hasKnown) {
+        return { ok: false, message: 'Dosyada tanınan zei verisi bulunamadı.' }
+      }
+
+      if (Array.isArray(data.notes)) setNotes(data.notes)
+      if (Array.isArray(data.memories)) setMemories(data.memories)
+      if (Array.isArray(data.countdowns)) setCountdowns(data.countdowns)
+      if (Array.isArray(data.media)) setMedia(data.media)
+      if (Array.isArray(data.subscriptions)) setSubscriptions(data.subscriptions)
+      if (Array.isArray(data.links)) setLinks(data.links)
+      if (Array.isArray(data.todos)) setTodos(data.todos)
+      if (data.profile && typeof data.profile === 'object' && !Array.isArray(data.profile)) {
+        setProfile((prev) => ({
+          ...DEFAULT_PROFILE,
+          ...prev,
+          ...data.profile,
+          pin: prev.pin || '',
+        }))
+      }
+      return { ok: true, message: 'Yedek başarıyla geri yüklendi!' }
+    } catch {
+      return { ok: false, message: 'JSON dosyası okunamadı. Formatı kontrol et.' }
+    }
   }
 
   function handleSavePin() {
@@ -427,6 +498,7 @@ export default function App() {
         {activeTab === 'overview' && (
           <Overview
             profile={profile}
+            onUpdateProfile={handleUpdateProfile}
             notes={notes}
             memories={memories}
             countdowns={countdowns}
@@ -444,14 +516,27 @@ export default function App() {
           <CountdownsView countdowns={countdowns} setCountdowns={setCountdowns} />
         )}
         {activeTab === 'media' && <MediaView media={media} setMedia={setMedia} />}
+        {activeTab === 'subscriptions' && (
+          <SubscriptionsView
+            subscriptions={subscriptions}
+            setSubscriptions={setSubscriptions}
+          />
+        )}
         {activeTab === 'links' && <LinksView links={links} setLinks={setLinks} />}
         {activeTab === 'tools' && (
-          <ToolsView todos={todos} setTodos={setTodos} onExport={handleExport} />
+          <ToolsView
+            profile={profile}
+            onUpdateProfile={handleUpdateProfile}
+            todos={todos}
+            setTodos={setTodos}
+            onExport={handleExport}
+            onImport={handleImport}
+          />
         )}
       </main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-white/[0.08] bg-[#09090b]/90 backdrop-blur-xl px-1.5 py-2 flex justify-around overflow-x-auto">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-white/[0.08] bg-[#09090b]/90 backdrop-blur-xl px-2 py-2 flex justify-start sm:justify-around gap-1 overflow-x-auto">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id
           return (

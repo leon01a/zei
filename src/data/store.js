@@ -101,6 +101,11 @@ export const DEFAULT_MEDIA = [
   },
 ]
 
+export const DEFAULT_SUBSCRIPTIONS = [
+  { id: 's1', name: 'Spotify', price: 59.99, currency: '₺', cycle: 'monthly', billingDay: 5, category: 'Eğlence' },
+  { id: 's2', name: 'iCloud+', price: 24.99, currency: '₺', cycle: 'monthly', billingDay: 15, category: 'Bulut' },
+]
+
 export function useLocalStorage(key, initialValue) {
   const [value, setValue] = useState(() => {
     try {

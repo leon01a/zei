@@ -1,0 +1,18 @@
+{
+  "name": "zei — Özel Dijital Alan",
+  "short_name": "zei",
+  "description": "Notlar, anılar, geri sayım, listeler, abonelikler ve günlük araçlar için özel dijital alan.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07070a",
+  "theme_color": "#07070a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
   Clapperboard,
+  CreditCard,
   Heart,
   Hourglass,
   LayoutDashboard,
@@ -41,6 +42,7 @@ export default function CommandPalette({
     { id: 'nav-memories', label: 'Anılar', group: 'Sayfalar', icon: Heart, run: () => onNavigate('memories') },
     { id: 'nav-countdowns', label: 'Geri Sayım', group: 'Sayfalar', icon: Hourglass, run: () => onNavigate('countdowns') },
     { id: 'nav-media', label: 'İzleme & Okuma Listesi', group: 'Sayfalar', icon: Clapperboard, run: () => onNavigate('media') },
+    { id: 'nav-subscriptions', label: 'Abonelikler', group: 'Sayfalar', icon: CreditCard, run: () => onNavigate('subscriptions') },
     { id: 'nav-links', label: 'Linkler', group: 'Sayfalar', icon: Link2, run: () => onNavigate('links') },
     { id: 'nav-tools', label: 'Araçlar', group: 'Sayfalar', icon: Wrench, run: () => onNavigate('tools') },
     { id: 'act-settings', label: 'Siteyi Özelleştir / Tema', group: 'Hızlı İşlemler', icon: Settings, run: onOpenSettings },

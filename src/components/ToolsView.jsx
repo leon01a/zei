@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   Check,
   Download,
@@ -7,8 +7,10 @@ import {
   Plus,
   RotateCcw,
   Trash2,
+  Upload,
 } from 'lucide-react'
 import AmbientSound from './AmbientSound'
+import MusicPlayer from './MusicPlayer'
 
 const MODES = [
   { id: 'focus', label: 'Odak', minutes: 25 },
@@ -16,11 +18,37 @@ const MODES = [
   { id: 'long', label: 'Uzun Mola', minutes: 15 },
 ]
 
-export default function ToolsView({ todos, setTodos, onExport }) {
+export default function ToolsView({
+  profile,
+  onUpdateProfile,
+  todos,
+  setTodos,
+  onExport,
+  onImport,
+}) {
   const [mode, setMode] = useState(MODES[0])
   const [secondsLeft, setSecondsLeft] = useState(MODES[0].minutes * 60)
   const [running, setRunning] = useState(false)
   const [newTodo, setNewTodo] = useState('')
+  const [importFeedback, setImportFeedback] = useState(null)
+  const fileInputRef = useRef(null)
+  const feedbackTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current)
+    }
+  }, [])
+
+  async function handleFileChange(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !onImport) return
+    const result = await onImport(file)
+    setImportFeedback(result)
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current)
+    feedbackTimerRef.current = setTimeout(() => setImportFeedback(null), 4000)
+  }
 
   useEffect(() => {
     if (!running) return
@@ -80,16 +108,46 @@ export default function ToolsView({ todos, setTodos, onExport }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-white">Araçlar</h1>
-          <p className="text-sm text-zinc-400">Odak zamanlayıcısı, görev listesi ve yedekleme.</p>
+          <p className="text-sm text-zinc-400">
+            Odak zamanlayıcısı, ortam sesleri, müzik kutusu ve yedekleme.
+          </p>
         </div>
-        <button
-          onClick={onExport}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 text-xs font-medium transition-colors cursor-pointer"
-        >
-          <Download className="w-4 h-4" />
-          Verileri İndir (JSON)
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 text-xs font-medium transition-colors cursor-pointer"
+          >
+            <Upload className="w-4 h-4" />
+            Yedek Yükle
+          </button>
+          <button
+            onClick={onExport}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 text-xs font-medium transition-colors cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            Verileri İndir (JSON)
+          </button>
+        </div>
       </div>
+
+      {importFeedback && (
+        <div
+          className={`rounded-xl px-4 py-2.5 text-xs font-medium border animate-fade-up ${
+            importFeedback.ok
+              ? 'bg-emerald-500/10 border-emerald-400/25 text-emerald-300'
+              : 'bg-rose-500/10 border-rose-400/25 text-rose-300'
+          }`}
+        >
+          {importFeedback.message}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Pomodoro Timer */}
@@ -209,6 +267,10 @@ export default function ToolsView({ todos, setTodos, onExport }) {
       </div>
 
       <AmbientSound />
+      <MusicPlayer
+        musicUrl={profile?.musicUrl || ''}
+        onChangeMusicUrl={(musicUrl) => onUpdateProfile?.({ musicUrl })}
+      />
     </div>
   )
 }

@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { formatRelativeDate, formatShortDate, getCountdownDiff } from '../data/store'
+import WeatherWidget from './WeatherWidget'
 
 function getGreeting(hour) {
   if (hour >= 5 && hour < 12) return 'Günaydın'
@@ -22,6 +23,7 @@ function getGreeting(hour) {
 
 export default function Overview({
   profile,
+  onUpdateProfile,
   notes,
   memories,
   countdowns,
@@ -239,8 +241,13 @@ export default function Overview({
           )}
         </div>
 
-        {/* Quick Checklist + Countdown + Shortcuts */}
+        {/* Weather + Countdown + Quick Checklist + Shortcuts */}
         <div className="space-y-5">
+          <WeatherWidget
+            city={profile.city || 'İstanbul'}
+            onChangeCity={(city) => onUpdateProfile?.({ city })}
+          />
+
           {nextCountdown && (
             <button
               onClick={() => onNavigate('countdowns')}
