@@ -33,7 +33,7 @@ export default function AuthScreen({ siteName }) {
       <div className="glass-card rounded-3xl p-8 w-full max-w-sm animate-fade-up border border-white/10">
         <div className="flex flex-col items-center text-center mb-6">
           <div className="w-12 h-12 rounded-2xl accent-bg flex items-center justify-center shadow-lg mb-4">
-            <Lock className="w-5 h-5 text-white" />
+            <Lock className="w-5 h-5" />
           </div>
           <div className="inline-flex items-center gap-1.5 text-xs text-zinc-400 mb-1">
             <Sparkles className="w-3.5 h-3.5 accent-text" />
@@ -81,7 +81,7 @@ export default function AuthScreen({ siteName }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-xl accent-bg text-white text-sm font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+            className="w-full mt-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-xl accent-bg text-sm font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}

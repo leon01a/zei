@@ -3,7 +3,6 @@ import {
   Clapperboard,
   Cloud,
   CloudOff,
-  Flame,
   Heart,
   Hourglass,
   LayoutDashboard,
@@ -21,7 +20,6 @@ import {
 import {
   ACCENT_THEMES,
   DEFAULT_COUNTDOWNS,
-  DEFAULT_HABITS,
   DEFAULT_LINKS,
   DEFAULT_MEDIA,
   DEFAULT_MEMORIES,
@@ -39,7 +37,6 @@ import AuthScreen from './components/AuthScreen'
 import Overview from './components/Overview'
 import NotesView from './components/NotesView'
 import MemoriesView from './components/MemoriesView'
-import HabitsView from './components/HabitsView'
 import CountdownsView from './components/CountdownsView'
 import MediaView from './components/MediaView'
 import LinksView from './components/LinksView'
@@ -51,7 +48,6 @@ const NAV_ITEMS = [
   { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
   { id: 'notes', label: 'Notlar', icon: StickyNote },
   { id: 'memories', label: 'Anılar', icon: Heart },
-  { id: 'habits', label: 'Alışkanlıklar', icon: Flame },
   { id: 'countdowns', label: 'Geri Sayım', icon: Hourglass },
   { id: 'media', label: 'Liste', icon: Clapperboard },
   { id: 'links', label: 'Linkler', icon: Link2 },
@@ -81,7 +77,6 @@ export default function App() {
   const [profile, setProfile] = useLocalStorage('zei_profile', DEFAULT_PROFILE)
   const [notes, setNotes] = useLocalStorage('zei_notes', DEFAULT_NOTES)
   const [memories, setMemories] = useLocalStorage('zei_memories', DEFAULT_MEMORIES)
-  const [habits, setHabits] = useLocalStorage('zei_habits', DEFAULT_HABITS)
   const [countdowns, setCountdowns] = useLocalStorage('zei_countdowns', DEFAULT_COUNTDOWNS)
   const [media, setMedia] = useLocalStorage('zei_media', DEFAULT_MEDIA)
   const [links, setLinks] = useLocalStorage('zei_links', DEFAULT_LINKS)
@@ -137,7 +132,6 @@ export default function App() {
           if (row.data.profile) setProfile({ ...DEFAULT_PROFILE, ...row.data.profile })
           if (Array.isArray(row.data.notes)) setNotes(row.data.notes)
           if (Array.isArray(row.data.memories)) setMemories(row.data.memories)
-          if (Array.isArray(row.data.habits)) setHabits(row.data.habits)
           if (Array.isArray(row.data.countdowns)) setCountdowns(row.data.countdowns)
           if (Array.isArray(row.data.media)) setMedia(row.data.media)
           if (Array.isArray(row.data.links)) setLinks(row.data.links)
@@ -173,7 +167,6 @@ export default function App() {
         profile,
         notes,
         memories,
-        habits,
         countdowns,
         media,
         links,
@@ -191,7 +184,7 @@ export default function App() {
     }, 800)
 
     return () => clearTimeout(timer)
-  }, [session?.user?.id, remoteLoaded, profile, notes, memories, habits, countdowns, media, links, todos])
+  }, [session?.user?.id, remoteLoaded, profile, notes, memories, countdowns, media, links, todos])
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -213,7 +206,6 @@ export default function App() {
       profile: { ...profile, pin: '' },
       notes,
       memories,
-      habits,
       countdowns,
       media,
       links,
@@ -283,7 +275,7 @@ export default function App() {
         <div className="space-y-6">
           <div className="flex items-center gap-2.5 px-2">
             <div className="w-9 h-9 rounded-xl accent-bg flex items-center justify-center shadow-lg animate-float">
-              <Sparkles className="w-4.5 h-4.5 text-white" />
+              <Sparkles className="w-4.5 h-4.5" />
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold tracking-tight text-white truncate">
@@ -388,7 +380,7 @@ export default function App() {
       <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 border-b border-white/[0.06] bg-[#09090b]/85 backdrop-blur-xl">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg accent-bg flex items-center justify-center">
-            <Sparkles className="w-3.5 h-3.5 text-white" />
+            <Sparkles className="w-3.5 h-3.5" />
           </div>
           <span className="text-sm font-semibold text-white">
             {profile.siteName || 'zei'}
@@ -437,7 +429,6 @@ export default function App() {
             profile={profile}
             notes={notes}
             memories={memories}
-            habits={habits}
             countdowns={countdowns}
             links={links}
             todos={todos}
@@ -448,9 +439,6 @@ export default function App() {
         {activeTab === 'notes' && <NotesView notes={notes} setNotes={setNotes} />}
         {activeTab === 'memories' && (
           <MemoriesView memories={memories} setMemories={setMemories} />
-        )}
-        {activeTab === 'habits' && (
-          <HabitsView habits={habits} setHabits={setHabits} />
         )}
         {activeTab === 'countdowns' && (
           <CountdownsView countdowns={countdowns} setCountdowns={setCountdowns} />
@@ -617,7 +605,7 @@ export default function App() {
             <div className="flex justify-end pt-1">
               <button
                 onClick={() => setSettingsOpen(false)}
-                className="px-4 py-2 rounded-xl accent-bg text-white text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                className="px-4 py-2 rounded-xl accent-bg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Tamam
               </button>

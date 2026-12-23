@@ -8,12 +8,19 @@ export const ACCENT_THEMES = [
   { id: 'mono', label: 'Monokrom', swatch: '#e4e4e7' },
 ]
 
+export function getLocalDateStr(date = new Date()) {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
 export const DEFAULT_NOTES = [
   {
     id: 'n1',
     title: 'Hoş geldin!',
     content:
-      'Burası senin özel dijital alanın. Fikirlerini, yapılacakları, önemli notlarını ve hızlı linklerini burada tek yerde tutabilirsin. Tüm veriler tarayıcında otomatik olarak saklanır.',
+      'Burası senin özel dijital alanın. Fikirlerini, yapılacakları, önemli notlarını ve hızlı linklerini burada tek yerde tutabilirsin.',
     tag: 'Genel',
     pinned: true,
     updatedAt: new Date().toISOString(),
@@ -22,7 +29,7 @@ export const DEFAULT_NOTES = [
     id: 'n2',
     title: 'Bu haftanın odakları',
     content:
-      '• Yeni siteyi özelleştir ve kendi bölümlerini ekle\n• Favori kısayolları ve linkleri düzenle\n• GitHub reposunu oluşturup yayına al',
+      '• Yeni siteyi özelleştir ve kendi bölümlerini ekle\n• Favori kısayolları ve linkleri düzenle\n• Özel günleri geri sayıma ekle',
     tag: 'Plan',
     pinned: false,
     updatedAt: new Date(Date.now() - 3600_000 * 6).toISOString(),
@@ -33,16 +40,9 @@ export const DEFAULT_MEMORIES = [
   {
     id: 'm1',
     title: 'İlk kurulum günü',
-    date: new Date().toISOString().slice(0, 10),
+    date: getLocalDateStr(),
     mood: '✨',
     note: 'zei özel hub projesinin ilk adımı atıldı. Sade, hızlı ve tamamen bize ait bir alan.',
-  },
-  {
-    id: 'm2',
-    title: 'Gelecek anılar buraya gelecek',
-    date: new Date().toISOString().slice(0, 10),
-    mood: '🌙',
-    note: 'Unutmak istemediğin günleri, küçük notları veya özel tarihleri buraya ekleyebilirsin.',
   },
 ]
 
@@ -101,54 +101,6 @@ export const DEFAULT_MEDIA = [
   },
 ]
 
-export const DEFAULT_HABITS = [
-  {
-    id: 'h1',
-    name: 'Su iç (2L)',
-    emoji: '💧',
-    history: [new Date().toISOString().slice(0, 10)],
-  },
-  {
-    id: 'h2',
-    name: '20 dk okuma',
-    emoji: '📚',
-    history: [],
-  },
-  {
-    id: 'h3',
-    name: 'Hareket / yürüyüş',
-    emoji: '🏃',
-    history: [],
-  },
-]
-
-export function getLastNDays(n = 7) {
-  const days = []
-  for (let i = n - 1; i >= 0; i--) {
-    const d = new Date()
-    d.setDate(d.getDate() - i)
-    const iso = d.toISOString().slice(0, 10)
-    const label = d.toLocaleDateString('tr-TR', { weekday: 'short' }).slice(0, 2)
-    days.push({ iso, label, isToday: i === 0 })
-  }
-  return days
-}
-
-export function getHabitStreak(history = []) {
-  const set = new Set(history)
-  let streak = 0
-  const d = new Date()
-  // Allow streak to continue if today isn't checked yet but yesterday is
-  if (!set.has(d.toISOString().slice(0, 10))) {
-    d.setDate(d.getDate() - 1)
-  }
-  while (set.has(d.toISOString().slice(0, 10))) {
-    streak++
-    d.setDate(d.getDate() - 1)
-  }
-  return streak
-}
-
 export function useLocalStorage(key, initialValue) {
   const [value, setValue] = useState(() => {
     try {
@@ -172,6 +124,7 @@ export function useLocalStorage(key, initialValue) {
 
 export function formatRelativeDate(isoString) {
   const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) return ''
   return date.toLocaleDateString('tr-TR', {
     day: 'numeric',
     month: 'short',
@@ -183,6 +136,7 @@ export function formatRelativeDate(isoString) {
 export function formatShortDate(dateStr) {
   if (!dateStr) return ''
   const [y, m, d] = dateStr.split('-').map(Number)
+  if (!y || !m || !d) return dateStr
   return new Date(y, m - 1, d).toLocaleDateString('tr-TR', {
     day: 'numeric',
     month: 'long',
@@ -191,14 +145,20 @@ export function formatShortDate(dateStr) {
 }
 
 export function getCountdownDiff(dateStr) {
+  if (!dateStr) return { days: 0, hours: 0, minutes: 0, isPast: false, isToday: false }
   const [y, m, d] = dateStr.split('-').map(Number)
   const target = new Date(y, m - 1, d, 0, 0, 0)
   const now = new Date()
+
+  if (target.toDateString() === now.toDateString()) {
+    return { days: 0, hours: 0, minutes: 0, isPast: false, isToday: true }
+  }
+
   const diffMs = target.getTime() - now.getTime()
   const isPast = diffMs < 0
   const abs = Math.abs(diffMs)
   const days = Math.floor(abs / 86_400_000)
   const hours = Math.floor((abs % 86_400_000) / 3_600_000)
   const minutes = Math.floor((abs % 3_600_000) / 60_000)
-  return { days, hours, minutes, isPast, isToday: days === 0 && !isPast && target.toDateString() === now.toDateString() }
+  return { days, hours, minutes, isPast, isToday: false }
 }

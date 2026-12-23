@@ -64,6 +64,9 @@ export default function AmbientSound() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext
     if (!AudioCtx) return
     const ctx = new AudioCtx()
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {})
+    }
     const buffer = createNoiseBuffer(ctx, sound.type)
     const source = ctx.createBufferSource()
     source.buffer = buffer
@@ -151,7 +154,8 @@ export default function AmbientSound() {
           step={0.05}
           value={volume}
           onChange={(e) => setVolume(Number(e.target.value))}
-          className="flex-1 accent-indigo-500 cursor-pointer"
+          className="flex-1 cursor-pointer"
+          style={{ accentColor: 'var(--accent)' }}
         />
         <Volume2 className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
       </div>

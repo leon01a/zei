@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Calendar, Plus, Trash2, X } from 'lucide-react'
-import { formatShortDate } from '../data/store'
+import { formatShortDate, getLocalDateStr } from '../data/store'
 
 const MOODS = ['✨', '🌙', '💛', '🌊', '☕', '🎵', '📸', '🚀']
 
 export default function MemoriesView({ memories, setMemories }) {
   const [isAdding, setIsAdding] = useState(false)
   const [title, setTitle] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => getLocalDateStr())
   const [mood, setMood] = useState('✨')
   const [note, setNote] = useState('')
 
@@ -21,7 +21,9 @@ export default function MemoriesView({ memories, setMemories }) {
       mood,
       note: note.trim(),
     }
-    setMemories([next, ...memories])
+    setMemories(
+      [next, ...memories].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+    )
     setTitle('')
     setNote('')
     setMood('✨')
@@ -103,7 +105,7 @@ export default function MemoriesView({ memories, setMemories }) {
       <div className="relative space-y-4 pl-6 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-gradient-to-b before:from-rose-500/40 before:via-zinc-700/60 before:to-transparent">
         {memories.map((memory) => (
           <div key={memory.id} className="relative glass-card glass-card-hover rounded-2xl p-5">
-            <span className="absolute -left-[22px] top-6 w-3 h-3 rounded-full bg-rose-400 ring-4 ring-[#09090b]" />
+            <span className="absolute -left-[22px] top-6 w-3 h-3 rounded-full bg-rose-400 ring-4 ring-[#07070a]" />
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3.5 min-w-0">
                 <div className="w-11 h-11 rounded-xl bg-white/[0.05] border border-white/[0.07] flex items-center justify-center text-xl shrink-0">

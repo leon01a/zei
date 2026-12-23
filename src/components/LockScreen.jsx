@@ -29,7 +29,7 @@ export default function LockScreen({ siteName, expectedPin, onUnlock }) {
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="glass-card rounded-3xl p-8 w-full max-w-xs flex flex-col items-center text-center animate-fade-up border border-white/10">
         <div className="w-12 h-12 rounded-2xl accent-bg flex items-center justify-center shadow-lg mb-4">
-          <Lock className="w-5 h-5 text-white" />
+          <Lock className="w-5 h-5" />
         </div>
         <div className="inline-flex items-center gap-1.5 text-xs text-zinc-400 mb-1">
           <Sparkles className="w-3.5 h-3.5 accent-text" />

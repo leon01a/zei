@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pin, Plus, Search, Trash2, X } from 'lucide-react'
+import { Pencil, Pin, Plus, Search, Trash2, X } from 'lucide-react'
 import { formatRelativeDate } from '../data/store'
 
 const TAGS = ['Genel', 'Plan', 'Fikir', 'Özel']
@@ -7,7 +7,8 @@ const TAGS = ['Genel', 'Plan', 'Fikir', 'Özel']
 export default function NotesView({ notes, setNotes }) {
   const [query, setQuery] = useState('')
   const [activeTag, setActiveTag] = useState('Tümü')
-  const [isAdding, setIsAdding] = useState(false)
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [tag, setTag] = useState('Genel')
@@ -21,22 +22,53 @@ export default function NotesView({ notes, setNotes }) {
     )
     .sort((a, b) => Number(b.pinned) - Number(a.pinned))
 
-  function handleSave(e) {
-    e.preventDefault()
-    if (!title.trim() && !content.trim()) return
-    const next = {
-      id: crypto.randomUUID(),
-      title: title.trim() || 'Başlıksız not',
-      content: content.trim(),
-      tag,
-      pinned: false,
-      updatedAt: new Date().toISOString(),
-    }
-    setNotes([next, ...notes])
+  function resetForm() {
+    setEditingId(null)
     setTitle('')
     setContent('')
     setTag('Genel')
-    setIsAdding(false)
+    setIsFormOpen(false)
+  }
+
+  function startEdit(note) {
+    setEditingId(note.id)
+    setTitle(note.title)
+    setContent(note.content)
+    setTag(note.tag || 'Genel')
+    setIsFormOpen(true)
+  }
+
+  function handleSave(e) {
+    e.preventDefault()
+    if (!title.trim() && !content.trim()) return
+    const now = new Date().toISOString()
+
+    if (editingId) {
+      setNotes(
+        notes.map((n) =>
+          n.id === editingId
+            ? {
+                ...n,
+                title: title.trim() || 'Başlıksız not',
+                content: content.trim(),
+                tag,
+                updatedAt: now,
+              }
+            : n
+        )
+      )
+    } else {
+      const next = {
+        id: crypto.randomUUID(),
+        title: title.trim() || 'Başlıksız not',
+        content: content.trim(),
+        tag,
+        pinned: false,
+        updatedAt: now,
+      }
+      setNotes([next, ...notes])
+    }
+    resetForm()
   }
 
   function togglePin(id) {
@@ -45,6 +77,7 @@ export default function NotesView({ notes, setNotes }) {
 
   function deleteNote(id) {
     setNotes(notes.filter((n) => n.id !== id))
+    if (editingId === id) resetForm()
   }
 
   return (
@@ -55,29 +88,29 @@ export default function NotesView({ notes, setNotes }) {
           <p className="text-sm text-zinc-400">Düşüncelerini ve planlarını tek yerde sakla.</p>
         </div>
         <button
-          onClick={() => setIsAdding((v) => !v)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-medium transition-colors cursor-pointer"
+          onClick={() => (isFormOpen ? resetForm() : setIsFormOpen(true))}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl accent-bg hover:opacity-90 text-sm font-medium transition-opacity cursor-pointer"
         >
-          {isAdding ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          {isAdding ? 'Vazgeç' : 'Yeni Not'}
+          {isFormOpen ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          {isFormOpen ? 'Vazgeç' : 'Yeni Not'}
         </button>
       </div>
 
-      {isAdding && (
+      {isFormOpen && (
         <form onSubmit={handleSave} className="glass-card rounded-2xl p-5 space-y-3">
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Not başlığı..."
-            className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-indigo-400/50 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none"
+            className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-white/25 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none"
           />
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Notunu buraya yaz..."
             rows={4}
-            className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-indigo-400/50 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none resize-none"
+            className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-white/25 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none resize-none"
           />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1.5">
@@ -86,10 +119,10 @@ export default function NotesView({ notes, setNotes }) {
                   key={t}
                   type="button"
                   onClick={() => setTag(t)}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                     tag === t
-                      ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/30'
-                      : 'bg-white/[0.04] text-zinc-400 border border-white/[0.06] hover:text-white'
+                      ? 'accent-soft'
+                      : 'bg-white/[0.04] text-zinc-400 border-white/[0.06] hover:text-white'
                   }`}
                 >
                   {t}
@@ -100,7 +133,7 @@ export default function NotesView({ notes, setNotes }) {
               type="submit"
               className="px-4 py-2 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
             >
-              Kaydet
+              {editingId ? 'Güncelle' : 'Kaydet'}
             </button>
           </div>
         </form>
@@ -115,7 +148,7 @@ export default function NotesView({ notes, setNotes }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Notlarda ara..."
-            className="w-full bg-white/[0.03] border border-white/[0.07] focus:border-indigo-400/50 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder:text-zinc-500 outline-none"
+            className="w-full bg-white/[0.03] border border-white/[0.07] focus:border-white/25 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder:text-zinc-500 outline-none"
           />
         </div>
         <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -144,15 +177,22 @@ export default function NotesView({ notes, setNotes }) {
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[11px] font-medium text-indigo-300 bg-indigo-500/10 border border-indigo-400/15 px-2.5 py-0.5 rounded-md">
+                <span className="text-[11px] font-medium accent-soft border px-2.5 py-0.5 rounded-md">
                   {note.tag}
                 </span>
                 <div className="flex items-center gap-1">
                   <button
+                    onClick={() => startEdit(note)}
+                    className="p-1.5 rounded-lg text-zinc-500 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    title="Düzenle"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
                     onClick={() => togglePin(note.id)}
                     className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                       note.pinned
-                        ? 'text-indigo-400 bg-indigo-500/10'
+                        ? 'accent-soft'
                         : 'text-zinc-500 hover:text-white hover:bg-white/[0.06]'
                     }`}
                     title="Sabitle"

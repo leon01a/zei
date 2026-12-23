@@ -42,6 +42,15 @@ export default function ToolsView({ todos, setTodos, onExport }) {
     setSecondsLeft(nextMode.minutes * 60)
   }
 
+  function toggleTimer() {
+    if (secondsLeft === 0) {
+      setSecondsLeft(mode.minutes * 60)
+      setRunning(true)
+      return
+    }
+    setRunning((r) => !r)
+  }
+
   function resetTimer() {
     setRunning(false)
     setSecondsLeft(mode.minutes * 60)
@@ -92,7 +101,7 @@ export default function ToolsView({ todos, setTodos, onExport }) {
                 onClick={() => switchMode(m)}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   mode.id === m.id
-                    ? 'bg-indigo-500 text-white'
+                    ? 'accent-bg'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
@@ -107,18 +116,18 @@ export default function ToolsView({ todos, setTodos, onExport }) {
 
           <div className="w-full max-w-xs h-1.5 rounded-full bg-white/[0.07] overflow-hidden mb-6">
             <div
-              className="h-full bg-gradient-to-r from-indigo-500 to-purple-400 transition-all duration-500"
+              className="h-full accent-bg transition-all duration-500"
               style={{ width: `${Math.min(100, progress * 100)}%` }}
             />
           </div>
 
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setRunning((r) => !r)}
+              onClick={toggleTimer}
               className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-sm font-semibold transition-colors cursor-pointer"
             >
               {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              {running ? 'Duraklat' : secondsLeft === 0 ? 'Bitti' : 'Başlat'}
+              {running ? 'Duraklat' : secondsLeft === 0 ? 'Tekrar Başlat' : 'Başlat'}
             </button>
             <button
               onClick={resetTimer}
@@ -145,11 +154,11 @@ export default function ToolsView({ todos, setTodos, onExport }) {
               value={newTodo}
               onChange={(e) => setNewTodo(e.target.value)}
               placeholder="Yeni görev yaz..."
-              className="flex-1 bg-white/[0.04] border border-white/[0.08] focus:border-indigo-400/50 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none"
+              className="flex-1 bg-white/[0.04] border border-white/[0.08] focus:border-white/25 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none"
             />
             <button
               type="submit"
-              className="px-3.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white transition-colors cursor-pointer"
+              className="px-3.5 rounded-xl accent-bg hover:opacity-90 transition-opacity cursor-pointer"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -168,7 +177,7 @@ export default function ToolsView({ todos, setTodos, onExport }) {
                   <span
                     className={`w-4.5 h-4.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
                       todo.done
-                        ? 'bg-indigo-500 border-indigo-500 text-white'
+                        ? 'accent-bg border-transparent'
                         : 'border-zinc-600'
                     }`}
                   >

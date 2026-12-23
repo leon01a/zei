@@ -168,6 +168,12 @@ export default function LinksView({ links, setLinks }) {
           </div>
         ))}
       </div>
+
+      {filtered.length === 0 && (
+        <div className="glass-card rounded-2xl p-10 text-center text-sm text-zinc-500">
+          Bu kategoride henüz link yok.
+        </div>
+      )}
     </div>
   )
 }

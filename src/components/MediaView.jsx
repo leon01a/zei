@@ -78,7 +78,7 @@ export default function MediaView({ media, setMedia }) {
         </div>
         <button
           onClick={() => setIsAdding((v) => !v)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl accent-bg text-white text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl accent-bg text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
         >
           {isAdding ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           {isAdding ? 'Vazgeç' : 'Öğe Ekle'}

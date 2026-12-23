@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   Check,
   Clock,
-  Flame,
   Heart,
   Hourglass,
   Link2,
@@ -25,7 +24,6 @@ export default function Overview({
   profile,
   notes,
   memories,
-  habits,
   countdowns,
   links,
   todos,
@@ -44,8 +42,6 @@ export default function Overview({
   const latestNotes = pinnedNotes.length > 0 ? pinnedNotes : notes.slice(0, 2)
   const latestMemory = memories[0]
   const doneCount = todos.filter((t) => t.done).length
-  const todayIso = new Date().toISOString().slice(0, 10)
-  const habitsDoneToday = (habits || []).filter((h) => h.history?.includes(todayIso)).length
   const nextCountdown = countdowns
     .map((c) => ({ ...c, diff: getCountdownDiff(c.date) }))
     .filter((c) => !c.diff.isPast)
@@ -78,10 +74,13 @@ export default function Overview({
     <div className="space-y-6 animate-fade-up">
       {/* Hero Banner */}
       <section className="glass-card rounded-2xl p-6 md:p-8 relative overflow-hidden">
-        <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
+        <div
+          className="absolute -top-24 -right-24 w-64 h-64 rounded-full blur-3xl pointer-events-none"
+          style={{ background: 'var(--glow-1)' }}
+        />
         <div className="relative flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-indigo-300/90 bg-indigo-500/10 border border-indigo-400/20 rounded-full px-3 py-1">
+            <div className="inline-flex items-center gap-2 text-xs font-medium accent-soft border rounded-full px-3 py-1">
               <Sparkles className="w-3.5 h-3.5" />
               <span>{profile.siteName} • özel alan</span>
             </div>
@@ -120,20 +119,6 @@ export default function Overview({
         </button>
 
         <button
-          onClick={() => onNavigate('habits')}
-          className="group glass-card glass-card-hover rounded-2xl p-4 text-left cursor-pointer"
-        >
-          <div className="flex items-center justify-between text-zinc-400 mb-3">
-            <span className="text-xs font-medium">Alışkanlıklar</span>
-            <Flame className="w-4 h-4 text-amber-400 icon-pop" />
-          </div>
-          <div className="text-2xl font-semibold text-white">
-            {habitsDoneToday}/{(habits || []).length}
-          </div>
-          <div className="text-[11px] text-zinc-500 mt-1">Bugün tamamlandı</div>
-        </button>
-
-        <button
           onClick={() => onNavigate('memories')}
           className="group glass-card glass-card-hover rounded-2xl p-4 text-left cursor-pointer"
         >
@@ -146,12 +131,24 @@ export default function Overview({
         </button>
 
         <button
+          onClick={() => onNavigate('links')}
+          className="group glass-card glass-card-hover rounded-2xl p-4 text-left cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-zinc-400 mb-3">
+            <span className="text-xs font-medium">Linkler</span>
+            <Link2 className="w-4 h-4 text-emerald-400 icon-pop" />
+          </div>
+          <div className="text-2xl font-semibold text-white">{links.length}</div>
+          <div className="text-[11px] text-zinc-500 mt-1">Hızlı kısayol</div>
+        </button>
+
+        <button
           onClick={() => onNavigate('tools')}
           className="group glass-card glass-card-hover rounded-2xl p-4 text-left cursor-pointer"
         >
           <div className="flex items-center justify-between text-zinc-400 mb-3">
             <span className="text-xs font-medium">Yapılacaklar</span>
-            <Clock className="w-4 h-4 text-emerald-400 icon-pop" />
+            <Clock className="w-4 h-4 text-amber-400 icon-pop" />
           </div>
           <div className="text-2xl font-semibold text-white">
             {doneCount}/{todos.length}
@@ -167,7 +164,7 @@ export default function Overview({
           <section className="glass-card rounded-2xl p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
-                <Pin className="w-4 h-4 text-indigo-400" />
+                <Pin className="w-4 h-4 accent-text" />
                 Öne Çıkan Notlar
               </h2>
               <button
@@ -185,7 +182,7 @@ export default function Overview({
                   className="rounded-xl bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.12] p-4 transition-all cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[11px] font-medium text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded-md">
+                    <span className="text-[11px] font-medium accent-soft border px-2 py-0.5 rounded-md">
                       {note.tag}
                     </span>
                     <span className="text-[11px] text-zinc-500">
@@ -282,11 +279,11 @@ export default function Overview({
                 value={quickTodo}
                 onChange={(e) => setQuickTodo(e.target.value)}
                 placeholder="Görev ekle..."
-                className="flex-1 bg-white/[0.04] border border-white/[0.08] focus:border-indigo-400/50 rounded-lg px-3 py-2 text-xs text-white placeholder:text-zinc-500 outline-none transition-colors"
+                className="flex-1 bg-white/[0.04] border border-white/[0.08] focus:border-white/25 rounded-lg px-3 py-2 text-xs text-white placeholder:text-zinc-500 outline-none transition-colors"
               />
               <button
                 type="submit"
-                className="p-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white transition-colors cursor-pointer"
+                className="p-2 rounded-lg accent-bg hover:opacity-90 transition-opacity cursor-pointer"
                 aria-label="Görev ekle"
               >
                 <Plus className="w-4 h-4" />
@@ -302,7 +299,7 @@ export default function Overview({
                   <span
                     className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
                       todo.done
-                        ? 'bg-indigo-500 border-indigo-500 text-white'
+                        ? 'accent-bg border-transparent'
                         : 'border-zinc-600'
                     }`}
                   >

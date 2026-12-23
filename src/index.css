@@ -8,6 +8,7 @@
 :root {
   --accent: #6366f1;
   --accent-2: #a855f7;
+  --accent-fg: #ffffff;
   --accent-soft: rgba(99, 102, 241, 0.14);
   --accent-border: rgba(99, 102, 241, 0.34);
   --accent-text: #a5b4fc;
@@ -18,6 +19,7 @@
 [data-accent="emerald"] {
   --accent: #10b981;
   --accent-2: #14b8a6;
+  --accent-fg: #052e16;
   --accent-soft: rgba(16, 185, 129, 0.14);
   --accent-border: rgba(16, 185, 129, 0.34);
   --accent-text: #6ee7b7;
@@ -28,6 +30,7 @@
 [data-accent="rose"] {
   --accent: #f43f5e;
   --accent-2: #ec4899;
+  --accent-fg: #ffffff;
   --accent-soft: rgba(244, 63, 94, 0.14);
   --accent-border: rgba(244, 63, 94, 0.34);
   --accent-text: #fda4af;
@@ -38,6 +41,7 @@
 [data-accent="amber"] {
   --accent: #f59e0b;
   --accent-2: #f97316;
+  --accent-fg: #18181b;
   --accent-soft: rgba(245, 158, 11, 0.14);
   --accent-border: rgba(245, 158, 11, 0.34);
   --accent-text: #fcd34d;
@@ -46,8 +50,9 @@
 }
 
 [data-accent="mono"] {
-  --accent: #e4e4e7;
-  --accent-2: #a1a1aa;
+  --accent: #f4f4f5;
+  --accent-2: #d4d4d8;
+  --accent-fg: #09090b;
   --accent-soft: rgba(255, 255, 255, 0.1);
   --accent-border: rgba(255, 255, 255, 0.25);
   --accent-text: #f4f4f5;
@@ -99,6 +104,7 @@
 
 .accent-bg {
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--accent-fg);
 }
 
 .accent-soft {
