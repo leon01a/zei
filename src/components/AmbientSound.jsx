@@ -77,7 +77,9 @@ export default function AmbientSound() {
     filter.frequency.value = sound.filterFreq
 
     const gain = ctx.createGain()
-    gain.gain.value = volume * 0.45
+    const targetVol = Math.max(0.001, volume * 0.45)
+    gain.gain.setValueAtTime(0.001, ctx.currentTime)
+    gain.gain.linearRampToValueAtTime(targetVol, ctx.currentTime + 0.15)
 
     source.connect(filter)
     filter.connect(gain)

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { CalendarDays, CreditCard, Plus, Trash2, X } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { CalendarDays, CreditCard, Pencil, Plus, Trash2, X } from 'lucide-react'
 
 const CATEGORIES = ['Eğlence', 'Bulut', 'Üretkenlik', 'Diğer']
 const CURRENCIES = ['₺', '$', '€']
@@ -14,7 +14,8 @@ function formatMoney(amount, currency) {
 
 export default function SubscriptionsView({ subscriptions, setSubscriptions }) {
   const [activeCategory, setActiveCategory] = useState('Tümü')
-  const [isAdding, setIsAdding] = useState(false)
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [name, setName] = useState('')
   const [price, setPrice] = useState('')
   const [currency, setCurrency] = useState('₺')
@@ -22,8 +23,16 @@ export default function SubscriptionsView({ subscriptions, setSubscriptions }) {
   const [billingDay, setBillingDay] = useState('1')
   const [category, setCategory] = useState('Eğlence')
 
-  const filtered = subscriptions.filter((s) =>
-    activeCategory === 'Tümü' ? true : s.category === activeCategory
+  const filtered = useMemo(
+    () =>
+      subscriptions
+        .filter((s) => (activeCategory === 'Tümü' ? true : s.category === activeCategory))
+        .sort((a, b) => {
+          const dayDiff = (Number(a.billingDay) || 1) - (Number(b.billingDay) || 1)
+          if (dayDiff !== 0) return dayDiff
+          return (a.name || '').localeCompare(b.name || '', 'tr-TR')
+        }),
+    [subscriptions, activeCategory]
   )
 
   const totalsByCurrency = subscriptions.reduce((acc, sub) => {
@@ -37,35 +46,74 @@ export default function SubscriptionsView({ subscriptions, setSubscriptions }) {
 
   const currencyEntries = Object.entries(totalsByCurrency)
 
+  function resetForm() {
+    setEditingId(null)
+    setName('')
+    setPrice('')
+    setCurrency('₺')
+    setBillingDay('1')
+    setCycle('monthly')
+    setCategory('Eğlence')
+    setIsFormOpen(false)
+  }
+
+  function startEdit(sub) {
+    setEditingId(sub.id)
+    setName(sub.name)
+    setPrice(String(sub.price))
+    setCurrency(sub.currency || '₺')
+    setCycle(sub.cycle || 'monthly')
+    setBillingDay(String(sub.billingDay || 1))
+    setCategory(sub.category || 'Diğer')
+    setIsFormOpen(true)
+  }
+
   function handleSave(e) {
     e.preventDefault()
     const numPrice = Number(price)
     if (!name.trim() || Number.isNaN(numPrice) || numPrice < 0 || price === '') return
     const day = Math.min(31, Math.max(1, Number(billingDay) || 1))
-    const next = {
-      id: crypto.randomUUID(),
-      name: name.trim(),
-      price: numPrice,
-      currency,
-      cycle,
-      billingDay: day,
-      category,
+
+    if (editingId) {
+      setSubscriptions(
+        subscriptions.map((s) =>
+          s.id === editingId
+            ? {
+                ...s,
+                name: name.trim(),
+                price: numPrice,
+                currency,
+                cycle,
+                billingDay: day,
+                category,
+              }
+            : s
+        )
+      )
+    } else {
+      setSubscriptions([
+        ...subscriptions,
+        {
+          id: crypto.randomUUID(),
+          name: name.trim(),
+          price: numPrice,
+          currency,
+          cycle,
+          billingDay: day,
+          category,
+        },
+      ])
     }
-    setSubscriptions([...subscriptions, next])
-    setName('')
-    setPrice('')
-    setBillingDay('1')
-    setCycle('monthly')
-    setCategory('Eğlence')
-    setIsAdding(false)
+    resetForm()
   }
 
   function deleteItem(id) {
     setSubscriptions(subscriptions.filter((s) => s.id !== id))
+    if (editingId === id) resetForm()
   }
 
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="density-gap animate-fade-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-white">Abonelikler</h1>
@@ -74,17 +122,17 @@ export default function SubscriptionsView({ subscriptions, setSubscriptions }) {
           </p>
         </div>
         <button
-          onClick={() => setIsAdding((v) => !v)}
+          onClick={() => (isFormOpen ? resetForm() : setIsFormOpen(true))}
           className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl accent-bg text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
         >
-          {isAdding ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          {isAdding ? 'Vazgeç' : 'Abonelik Ekle'}
+          {isFormOpen ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          {isFormOpen ? 'Vazgeç' : 'Abonelik Ekle'}
         </button>
       </div>
 
       {/* Summary Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="glass-card rounded-2xl p-5">
+        <div className="glass-card p-5">
           <div className="text-xs font-medium text-zinc-400 mb-2">Aylık Tahmini</div>
           {currencyEntries.length > 0 ? (
             <div className="space-y-1">
@@ -105,7 +153,7 @@ export default function SubscriptionsView({ subscriptions, setSubscriptions }) {
           </div>
         </div>
 
-        <div className="glass-card rounded-2xl p-5">
+        <div className="glass-card p-5">
           <div className="text-xs font-medium text-zinc-400 mb-2">Yıllık Tahmini</div>
           {currencyEntries.length > 0 ? (
             <div className="space-y-1">
@@ -127,8 +175,8 @@ export default function SubscriptionsView({ subscriptions, setSubscriptions }) {
         </div>
       </section>
 
-      {isAdding && (
-        <form onSubmit={handleSave} className="glass-card rounded-2xl p-5 space-y-3">
+      {isFormOpen && (
+        <form onSubmit={handleSave} className="glass-card p-5 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <input
               type="text"
@@ -219,14 +267,14 @@ export default function SubscriptionsView({ subscriptions, setSubscriptions }) {
               type="submit"
               className="px-4 py-2 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
             >
-              Kaydet
+              {editingId ? 'Güncelle' : 'Kaydet'}
             </button>
           </div>
         </form>
       )}
 
       {/* Filter Tabs */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
         {['Tümü', ...CATEGORIES].map((c) => (
           <button
             key={c}
@@ -247,7 +295,7 @@ export default function SubscriptionsView({ subscriptions, setSubscriptions }) {
         {filtered.map((sub) => (
           <div
             key={sub.id}
-            className="glass-card glass-card-hover rounded-2xl p-5 flex flex-col justify-between gap-4"
+            className="glass-card glass-card-hover p-5 flex flex-col justify-between gap-4"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
@@ -258,13 +306,22 @@ export default function SubscriptionsView({ subscriptions, setSubscriptions }) {
                   {sub.cycle === 'yearly' ? 'Yıllık' : 'Aylık'}
                 </span>
               </div>
-              <button
-                onClick={() => deleteItem(sub.id)}
-                className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
-                title="Sil"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  onClick={() => startEdit(sub)}
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  title="Düzenle"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => deleteItem(sub.id)}
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                  title="Sil"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center gap-3 min-w-0">
@@ -297,7 +354,7 @@ export default function SubscriptionsView({ subscriptions, setSubscriptions }) {
       </div>
 
       {filtered.length === 0 && (
-        <div className="glass-card rounded-2xl p-10 text-center text-sm text-zinc-500">
+        <div className="glass-card p-10 text-center text-sm text-zinc-500">
           Bu kategoride henüz abonelik yok.
         </div>
       )}

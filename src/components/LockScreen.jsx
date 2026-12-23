@@ -1,29 +1,63 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Delete, Lock, Sparkles } from 'lucide-react'
 
 export default function LockScreen({ siteName, expectedPin, onUnlock }) {
   const [pin, setPin] = useState('')
   const [error, setError] = useState(false)
+  const checkingRef = useRef(false)
+  const timerRef = useRef(null)
 
-  function press(digit) {
-    if (pin.length >= 4) return
-    const next = pin + digit
-    setError(false)
-    setPin(next)
-    if (next.length === 4) {
-      if (next === expectedPin) {
-        setTimeout(() => onUnlock(), 120)
-      } else {
-        setError(true)
-        setTimeout(() => setPin(''), 450)
-      }
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
     }
-  }
+  }, [])
 
-  function backspace() {
+  const press = useCallback(
+    (digit) => {
+      if (checkingRef.current) return
+      setPin((prev) => {
+        if (prev.length >= 4) return prev
+        const next = prev + digit
+        setError(false)
+        if (next.length === 4) {
+          checkingRef.current = true
+          if (next === expectedPin) {
+            timerRef.current = setTimeout(() => {
+              checkingRef.current = false
+              onUnlock()
+            }, 120)
+          } else {
+            setError(true)
+            timerRef.current = setTimeout(() => {
+              setPin('')
+              checkingRef.current = false
+            }, 450)
+          }
+        }
+        return next
+      })
+    },
+    [expectedPin, onUnlock]
+  )
+
+  const backspace = useCallback(() => {
+    if (checkingRef.current) return
     setError(false)
     setPin((p) => p.slice(0, -1))
-  }
+  }, [])
+
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (e.key >= '0' && e.key <= '9') {
+        press(e.key)
+      } else if (e.key === 'Backspace') {
+        backspace()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [press, backspace])
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">

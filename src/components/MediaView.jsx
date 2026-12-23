@@ -1,42 +1,78 @@
 import { useState } from 'react'
-import { Plus, Star, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react'
 
 const TYPES = ['Film', 'Dizi', 'Kitap', 'Oyun']
 const STATUSES = ['Listede', 'Devam', 'Bitti']
 
 export default function MediaView({ media, setMedia }) {
+  const [query, setQuery] = useState('')
   const [filterType, setFilterType] = useState('Tümü')
   const [filterStatus, setFilterStatus] = useState('Tümü')
-  const [isAdding, setIsAdding] = useState(false)
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [title, setTitle] = useState('')
   const [type, setType] = useState('Film')
   const [status, setStatus] = useState('Listede')
   const [rating, setRating] = useState(0)
   const [note, setNote] = useState('')
 
+  const q = query.trim().toLowerCase()
   const filtered = media
     .filter((m) => (filterType === 'Tümü' ? true : m.type === filterType))
     .filter((m) => (filterStatus === 'Tümü' ? true : m.status === filterStatus))
+    .filter((m) =>
+      q
+        ? m.title.toLowerCase().includes(q) ||
+          (m.note || '').toLowerCase().includes(q)
+        : true
+    )
+
+  function resetForm() {
+    setEditingId(null)
+    setTitle('')
+    setType('Film')
+    setStatus('Listede')
+    setRating(0)
+    setNote('')
+    setIsFormOpen(false)
+  }
+
+  function startEdit(item) {
+    setEditingId(item.id)
+    setTitle(item.title)
+    setType(item.type || 'Film')
+    setStatus(item.status || 'Listede')
+    setRating(item.rating || 0)
+    setNote(item.note || '')
+    setIsFormOpen(true)
+  }
 
   function handleSave(e) {
     e.preventDefault()
     if (!title.trim()) return
-    setMedia([
-      {
-        id: crypto.randomUUID(),
-        title: title.trim(),
-        type,
-        status,
-        rating,
-        note: note.trim(),
-      },
-      ...media,
-    ])
-    setTitle('')
-    setNote('')
-    setRating(0)
-    setStatus('Listede')
-    setIsAdding(false)
+
+    if (editingId) {
+      setMedia(
+        media.map((m) =>
+          m.id === editingId
+            ? { ...m, title: title.trim(), type, status, rating, note: note.trim() }
+            : m
+        )
+      )
+    } else {
+      setMedia([
+        {
+          id: crypto.randomUUID(),
+          title: title.trim(),
+          type,
+          status,
+          rating,
+          note: note.trim(),
+        },
+        ...media,
+      ])
+    }
+    resetForm()
   }
 
   function cycleStatus(id) {
@@ -59,6 +95,7 @@ export default function MediaView({ media, setMedia }) {
 
   function deleteItem(id) {
     setMedia(media.filter((m) => m.id !== id))
+    if (editingId === id) resetForm()
   }
 
   const statusBadge = {
@@ -68,7 +105,7 @@ export default function MediaView({ media, setMedia }) {
   }
 
   return (
-    <div className="space-y-5 animate-fade-up">
+    <div className="density-gap animate-fade-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-white">İzleme & Okuma Listesi</h1>
@@ -77,16 +114,16 @@ export default function MediaView({ media, setMedia }) {
           </p>
         </div>
         <button
-          onClick={() => setIsAdding((v) => !v)}
+          onClick={() => (isFormOpen ? resetForm() : setIsFormOpen(true))}
           className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl accent-bg text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
         >
-          {isAdding ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          {isAdding ? 'Vazgeç' : 'Öğe Ekle'}
+          {isFormOpen ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          {isFormOpen ? 'Vazgeç' : 'Öğe Ekle'}
         </button>
       </div>
 
-      {isAdding && (
-        <form onSubmit={handleSave} className="glass-card rounded-2xl p-5 space-y-3">
+      {isFormOpen && (
+        <form onSubmit={handleSave} className="glass-card p-5 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
               type="text"
@@ -155,43 +192,55 @@ export default function MediaView({ media, setMedia }) {
               type="submit"
               className="px-4 py-2 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
             >
-              Kaydet
+              {editingId ? 'Güncelle' : 'Kaydet'}
             </button>
           </div>
         </form>
       )}
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {['Tümü', ...TYPES].map((t) => (
-            <button
-              key={t}
-              onClick={() => setFilterType(t)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                filterType === t
-                  ? 'bg-white/10 text-white border border-white/15'
-                  : 'bg-white/[0.03] text-zinc-400 border border-white/[0.06] hover:text-white'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+      {/* Search & Filters */}
+      <div className="space-y-3">
+        <div className="relative">
+          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Listede ara..."
+            className="w-full bg-white/[0.03] border border-white/[0.07] focus:border-white/25 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder:text-zinc-500 outline-none"
+          />
         </div>
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {['Tümü', ...STATUSES].map((s) => (
-            <button
-              key={s}
-              onClick={() => setFilterStatus(s)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                filterStatus === s
-                  ? 'accent-soft border'
-                  : 'bg-white/[0.03] text-zinc-400 border border-white/[0.06] hover:text-white'
-              }`}
-            >
-              {s}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            {['Tümü', ...TYPES].map((t) => (
+              <button
+                key={t}
+                onClick={() => setFilterType(t)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  filterType === t
+                    ? 'bg-white/10 text-white border border-white/15'
+                    : 'bg-white/[0.03] text-zinc-400 border border-white/[0.06] hover:text-white'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            {['Tümü', ...STATUSES].map((s) => (
+              <button
+                key={s}
+                onClick={() => setFilterStatus(s)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  filterStatus === s
+                    ? 'accent-soft border'
+                    : 'bg-white/[0.03] text-zinc-400 border border-white/[0.06] hover:text-white'
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -200,7 +249,7 @@ export default function MediaView({ media, setMedia }) {
         {filtered.map((item) => (
           <div
             key={item.id}
-            className="glass-card glass-card-hover rounded-2xl p-5 flex flex-col justify-between gap-4"
+            className="glass-card glass-card-hover p-5 flex flex-col justify-between gap-4"
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
@@ -218,13 +267,22 @@ export default function MediaView({ media, setMedia }) {
                     {item.status}
                   </button>
                 </div>
-                <button
-                  onClick={() => deleteItem(item.id)}
-                  className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                  title="Sil"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => startEdit(item)}
+                    className="p-1.5 rounded-lg text-zinc-500 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    title="Düzenle"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => deleteItem(item.id)}
+                    className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    title="Sil"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
               <h3 className="text-base font-medium text-white">{item.title}</h3>
               {item.note && (
@@ -256,7 +314,7 @@ export default function MediaView({ media, setMedia }) {
       </div>
 
       {filtered.length === 0 && (
-        <div className="glass-card rounded-2xl p-10 text-center text-sm text-zinc-500">
+        <div className="glass-card p-10 text-center text-sm text-zinc-500">
           Bu filtrede öğe bulunamadı.
         </div>
       )}

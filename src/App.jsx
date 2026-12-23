@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import {
+  BookHeart,
   Clapperboard,
   Cloud,
   CloudOff,
@@ -11,16 +12,16 @@ import {
   Loader2,
   Lock,
   LogOut,
+  Palette,
+  RefreshCw,
   Search,
-  Settings,
   Sparkles,
   StickyNote,
   Wrench,
-  X,
 } from 'lucide-react'
 import {
-  ACCENT_THEMES,
   DEFAULT_COUNTDOWNS,
+  DEFAULT_JOURNAL,
   DEFAULT_LINKS,
   DEFAULT_MEDIA,
   DEFAULT_MEMORIES,
@@ -30,14 +31,21 @@ import {
   useLocalStorage,
 } from './data/store'
 import {
+  DEFAULT_APPEARANCE,
+  applyAppearanceToDOM,
+  normalizeAppearance,
+} from './data/appearance'
+import {
   isSupabaseConfigured,
   loadRemoteData,
   saveRemoteData,
   supabase,
 } from './lib/supabase'
+import Backdrop from './components/Backdrop'
 import AuthScreen from './components/AuthScreen'
 import Overview from './components/Overview'
 import NotesView from './components/NotesView'
+import JournalView from './components/JournalView'
 import MemoriesView from './components/MemoriesView'
 import CountdownsView from './components/CountdownsView'
 import MediaView from './components/MediaView'
@@ -45,11 +53,13 @@ import SubscriptionsView from './components/SubscriptionsView'
 import LinksView from './components/LinksView'
 import ToolsView from './components/ToolsView'
 import CommandPalette from './components/CommandPalette'
+import AppearanceStudio from './components/AppearanceStudio'
 import LockScreen from './components/LockScreen'
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
   { id: 'notes', label: 'Notlar', icon: StickyNote },
+  { id: 'journal', label: 'Günlük', icon: BookHeart },
   { id: 'memories', label: 'Anılar', icon: Heart },
   { id: 'countdowns', label: 'Geri Sayım', icon: Hourglass },
   { id: 'media', label: 'Liste', icon: Clapperboard },
@@ -66,6 +76,7 @@ const DEFAULT_PROFILE = {
   pin: '',
   city: 'İstanbul',
   musicUrl: '',
+  appearance: DEFAULT_APPEARANCE,
 }
 
 export default function App() {
@@ -78,10 +89,13 @@ export default function App() {
   const [remoteLoaded, setRemoteLoaded] = useState(!isSupabaseConfigured)
   const [syncStatus, setSyncStatus] = useState(isSupabaseConfigured ? 'idle' : 'local')
   const [syncError, setSyncError] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
   const skipNextSaveRef = useRef(false)
+  const remoteLoadFailedRef = useRef(false)
 
   const [profile, setProfile] = useLocalStorage('zei_profile', DEFAULT_PROFILE)
   const [notes, setNotes] = useLocalStorage('zei_notes', DEFAULT_NOTES)
+  const [journal, setJournal] = useLocalStorage('zei_journal', DEFAULT_JOURNAL)
   const [memories, setMemories] = useLocalStorage('zei_memories', DEFAULT_MEMORIES)
   const [countdowns, setCountdowns] = useLocalStorage('zei_countdowns', DEFAULT_COUNTDOWNS)
   const [media, setMedia] = useLocalStorage('zei_media', DEFAULT_MEDIA)
@@ -92,16 +106,25 @@ export default function App() {
   const [links, setLinks] = useLocalStorage('zei_links', DEFAULT_LINKS)
   const [todos, setTodos] = useLocalStorage('zei_todos', DEFAULT_TODOS)
 
-  const [unlocked, setUnlocked] = useState(() => !profile.pin)
-  const [pinDraft, setPinDraft] = useState('')
+  const [unlocked, setUnlocked] = useState(() => !profile?.pin)
+
+  const safeProfile = useMemo(
+    () => ({ ...DEFAULT_PROFILE, ...(profile || {}) }),
+    [profile]
+  )
+
+  const appearance = useMemo(
+    () => normalizeAppearance(safeProfile.appearance, safeProfile.accent),
+    [safeProfile.appearance, safeProfile.accent]
+  )
 
   useEffect(() => {
-    document.title = `${profile.siteName || 'zei'} — Özel Dijital Alan`
-  }, [profile.siteName])
+    document.title = `${safeProfile.siteName || 'zei'} — Özel Dijital Alan`
+  }, [safeProfile.siteName])
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-accent', profile.accent || 'indigo')
-  }, [profile.accent])
+    applyAppearanceToDOM(appearance)
+  }, [appearance])
 
   // Supabase Auth listener
   useEffect(() => {
@@ -118,7 +141,9 @@ export default function App() {
       setSession(nextSession)
       if (!nextSession) {
         setRemoteLoaded(false)
+        remoteLoadFailedRef.current = false
         setSyncStatus('idle')
+        setSyncError('')
       }
     })
 
@@ -128,19 +153,31 @@ export default function App() {
     }
   }, [])
 
-  // Load remote data after sign-in
+  // Load remote data after sign-in (with safe guard against overwriting cloud on load failure)
   useEffect(() => {
     if (!isSupabaseConfigured || !session?.user?.id) return
     let cancelled = false
+    remoteLoadFailedRef.current = false
     setSyncStatus('syncing')
+    setSyncError('')
 
     loadRemoteData(session.user.id)
       .then((row) => {
         if (cancelled) return
         if (row?.data) {
           skipNextSaveRef.current = true
-          if (row.data.profile) setProfile({ ...DEFAULT_PROFILE, ...row.data.profile })
+          if (row.data.profile) {
+            setProfile({
+              ...DEFAULT_PROFILE,
+              ...row.data.profile,
+              appearance: normalizeAppearance(
+                row.data.profile.appearance,
+                row.data.profile.accent
+              ),
+            })
+          }
           if (Array.isArray(row.data.notes)) setNotes(row.data.notes)
+          if (Array.isArray(row.data.journal)) setJournal(row.data.journal)
           if (Array.isArray(row.data.memories)) setMemories(row.data.memories)
           if (Array.isArray(row.data.countdowns)) setCountdowns(row.data.countdowns)
           if (Array.isArray(row.data.media)) setMedia(row.data.media)
@@ -148,12 +185,14 @@ export default function App() {
           if (Array.isArray(row.data.links)) setLinks(row.data.links)
           if (Array.isArray(row.data.todos)) setTodos(row.data.todos)
         }
+        remoteLoadFailedRef.current = false
         setRemoteLoaded(true)
         setSyncStatus('synced')
       })
       .catch((err) => {
         if (cancelled) return
         console.error('Supabase load error:', err)
+        remoteLoadFailedRef.current = true
         setSyncError(err?.message || 'Bilinmeyen hata')
         setRemoteLoaded(true)
         setSyncStatus('error')
@@ -162,11 +201,12 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [session?.user?.id])
+  }, [session?.user?.id, retryCount])
 
-  // Debounced auto-save to Supabase
+  // Debounced auto-save to Supabase (skipped if initial load failed so cloud data is never overwritten)
   useEffect(() => {
     if (!isSupabaseConfigured || !session?.user?.id || !remoteLoaded) return
+    if (remoteLoadFailedRef.current) return
     if (skipNextSaveRef.current) {
       skipNextSaveRef.current = false
       return
@@ -175,8 +215,9 @@ export default function App() {
     setSyncStatus('syncing')
     const timer = setTimeout(() => {
       saveRemoteData(session.user.id, {
-        profile,
+        profile: { ...safeProfile, appearance },
         notes,
+        journal,
         memories,
         countdowns,
         media,
@@ -199,8 +240,10 @@ export default function App() {
   }, [
     session?.user?.id,
     remoteLoaded,
-    profile,
+    safeProfile,
+    appearance,
     notes,
+    journal,
     memories,
     countdowns,
     media,
@@ -223,15 +266,58 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  function handleUpdateProfile(patch) {
-    setProfile((prev) => ({ ...prev, ...patch }))
+  const handleUpdateProfile = useCallback(
+    (patch) => {
+      setProfile((prev) => ({
+        ...DEFAULT_PROFILE,
+        ...(prev || {}),
+        ...patch,
+      }))
+    },
+    [setProfile]
+  )
+
+  const handleUpdateAppearance = useCallback(
+    (patch) => {
+      setProfile((prev) => {
+        const base = { ...DEFAULT_PROFILE, ...(prev || {}) }
+        const nextAppearance = normalizeAppearance(
+          {
+            ...normalizeAppearance(base.appearance, base.accent),
+            ...patch,
+          },
+          base.accent
+        )
+        return {
+          ...base,
+          accent: nextAppearance.accentId,
+          appearance: nextAppearance,
+        }
+      })
+    },
+    [setProfile]
+  )
+
+  const handleResetAppearance = useCallback(() => {
+    setProfile((prev) => ({
+      ...DEFAULT_PROFILE,
+      ...(prev || {}),
+      accent: DEFAULT_APPEARANCE.accentId,
+      appearance: { ...DEFAULT_APPEARANCE },
+    }))
+  }, [setProfile])
+
+  function handleRetrySync() {
+    setRemoteLoaded(false)
+    setRetryCount((c) => c + 1)
   }
 
   function handleExport() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      profile: { ...profile, pin: '' },
+      profile: { ...safeProfile, pin: '', appearance },
       notes,
+      journal,
       memories,
       countdowns,
       media,
@@ -245,7 +331,7 @@ export default function App() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${profile.siteName || 'zei'}-yedek.json`
+    a.download = `${safeProfile.siteName || 'zei'}-yedek.json`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -259,6 +345,7 @@ export default function App() {
       }
       const knownKeys = [
         'notes',
+        'journal',
         'memories',
         'countdowns',
         'media',
@@ -273,6 +360,7 @@ export default function App() {
       }
 
       if (Array.isArray(data.notes)) setNotes(data.notes)
+      if (Array.isArray(data.journal)) setJournal(data.journal)
       if (Array.isArray(data.memories)) setMemories(data.memories)
       if (Array.isArray(data.countdowns)) setCountdowns(data.countdowns)
       if (Array.isArray(data.media)) setMedia(data.media)
@@ -280,29 +368,23 @@ export default function App() {
       if (Array.isArray(data.links)) setLinks(data.links)
       if (Array.isArray(data.todos)) setTodos(data.todos)
       if (data.profile && typeof data.profile === 'object' && !Array.isArray(data.profile)) {
-        setProfile((prev) => ({
-          ...DEFAULT_PROFILE,
-          ...prev,
-          ...data.profile,
-          pin: prev.pin || '',
-        }))
+        setProfile((prev) => {
+          const current = { ...DEFAULT_PROFILE, ...(prev || {}) }
+          return {
+            ...current,
+            ...data.profile,
+            pin: current.pin || '',
+            appearance: normalizeAppearance(
+              data.profile.appearance || current.appearance,
+              data.profile.accent || current.accent
+            ),
+          }
+        })
       }
       return { ok: true, message: 'Yedek başarıyla geri yüklendi!' }
     } catch {
       return { ok: false, message: 'JSON dosyası okunamadı. Formatı kontrol et.' }
     }
-  }
-
-  function handleSavePin() {
-    if (/^\d{4}$/.test(pinDraft)) {
-      setProfile({ ...profile, pin: pinDraft })
-      setPinDraft('')
-    }
-  }
-
-  function handleClearPin() {
-    setProfile({ ...profile, pin: '' })
-    setUnlocked(true)
   }
 
   async function handleSignOut() {
@@ -312,45 +394,62 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center relative">
+        <Backdrop appearance={appearance} />
         <Loader2 className="w-6 h-6 animate-spin text-zinc-400" />
       </div>
     )
   }
 
   if (isSupabaseConfigured && !session) {
-    return <AuthScreen siteName={profile.siteName} />
-  }
-
-  if (profile.pin && !unlocked) {
     return (
-      <LockScreen
-        siteName={profile.siteName}
-        expectedPin={profile.pin}
-        onUnlock={() => setUnlocked(true)}
-      />
+      <div className="relative min-h-screen">
+        <Backdrop appearance={appearance} />
+        <AuthScreen siteName={safeProfile.siteName} />
+      </div>
     )
   }
 
+  if (safeProfile.pin && !unlocked) {
+    return (
+      <div className="relative min-h-screen">
+        <Backdrop appearance={appearance} />
+        <LockScreen
+          siteName={safeProfile.siteName}
+          expectedPin={safeProfile.pin}
+          onUnlock={() => setUnlocked(true)}
+        />
+      </div>
+    )
+  }
+
+  const isFloatingSidebar = appearance.sidebarStyle === 'floating'
+
   return (
     <div className="min-h-screen flex flex-col md:flex-row relative">
-      {/* Animated Aurora Backdrop */}
-      <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-        <div className="absolute inset-0 bg-grid opacity-70" />
-        <div className="aurora-orb-1 absolute -top-40 left-[12%] w-[36rem] h-[36rem] rounded-full blur-3xl" />
-        <div className="aurora-orb-2 absolute bottom-[-14rem] right-[6%] w-[32rem] h-[32rem] rounded-full blur-3xl" />
-      </div>
+      <Backdrop appearance={appearance} />
 
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:flex-col md:w-60 lg:w-64 shrink-0 border-r border-white/[0.07] bg-zinc-950/55 backdrop-blur-2xl p-5 justify-between sticky top-0 h-screen">
-        <div className="space-y-6">
+      <aside
+        className={`hidden md:flex md:flex-col md:w-60 lg:w-64 shrink-0 backdrop-blur-2xl p-5 justify-between sticky transition-all duration-300 ${
+          isFloatingSidebar
+            ? 'glass-card md:m-4 md:h-[calc(100vh-2rem)] md:top-4 shadow-2xl'
+            : 'border-r border-white/[0.07] top-0 h-screen'
+        }`}
+        style={
+          isFloatingSidebar
+            ? undefined
+            : { backgroundColor: 'color-mix(in srgb, var(--bg-base) 74%, transparent)' }
+        }
+      >
+        <div className="space-y-5 overflow-y-auto no-scrollbar pr-0.5">
           <div className="flex items-center gap-2.5 px-2">
-            <div className="w-9 h-9 rounded-xl accent-bg flex items-center justify-center shadow-lg animate-float">
+            <div className="w-9 h-9 rounded-xl accent-bg flex items-center justify-center shadow-lg animate-float shrink-0">
               <Sparkles className="w-4.5 h-4.5" />
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold tracking-tight text-white truncate">
-                {profile.siteName || 'zei'}
+                {safeProfile.siteName || 'zei'}
               </div>
               <div className="text-[11px] text-zinc-500 flex items-center gap-1">
                 {syncStatus === 'local' && <span>Yerel mod</span>}
@@ -368,12 +467,15 @@ export default function App() {
                   </>
                 )}
                 {syncStatus === 'error' && (
-                  <>
-                    <CloudOff className="w-2.5 h-2.5 text-rose-400" />
-                    <span className="text-rose-400" title={syncError || 'Senkron hatası'}>
-                      Senkron hatası
-                    </span>
-                  </>
+                  <button
+                    onClick={handleRetrySync}
+                    className="inline-flex items-center gap-1 text-rose-400 hover:text-rose-300 cursor-pointer"
+                    title={syncError ? `${syncError} — Tekrar dene` : 'Tekrar dene'}
+                  >
+                    <CloudOff className="w-2.5 h-2.5" />
+                    <span>Hata</span>
+                    <RefreshCw className="w-2.5 h-2.5" />
+                  </button>
                 )}
               </div>
             </div>
@@ -418,8 +520,8 @@ export default function App() {
           </nav>
         </div>
 
-        <div className="space-y-1">
-          {profile.pin && (
+        <div className="space-y-1 pt-3 border-t border-white/[0.06]">
+          {safeProfile.pin && (
             <button
               onClick={() => setUnlocked(false)}
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
@@ -432,8 +534,8 @@ export default function App() {
             onClick={() => setSettingsOpen(true)}
             className="group w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
-            <Settings className="w-4 h-4 icon-spin-subtle" />
-            <span>Özelleştir</span>
+            <Palette className="w-4 h-4 icon-pop accent-text" />
+            <span>Görünüm & Ayarlar</span>
           </button>
           {isSupabaseConfigured && session && (
             <button
@@ -448,13 +550,16 @@ export default function App() {
       </aside>
 
       {/* Mobile Header */}
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 border-b border-white/[0.06] bg-[#09090b]/85 backdrop-blur-xl">
+      <header
+        className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 border-b border-white/[0.06] backdrop-blur-xl"
+        style={{ backgroundColor: 'color-mix(in srgb, var(--bg-base) 86%, transparent)' }}
+      >
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg accent-bg flex items-center justify-center">
             <Sparkles className="w-3.5 h-3.5" />
           </div>
           <span className="text-sm font-semibold text-white">
-            {profile.siteName || 'zei'}
+            {safeProfile.siteName || 'zei'}
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -465,7 +570,7 @@ export default function App() {
           >
             <Search className="w-4 h-4" />
           </button>
-          {profile.pin && (
+          {safeProfile.pin && (
             <button
               onClick={() => setUnlocked(false)}
               className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
@@ -476,10 +581,10 @@ export default function App() {
           )}
           <button
             onClick={() => setSettingsOpen(true)}
-            className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
-            aria-label="Özelleştir"
+            className="p-2 rounded-lg accent-text hover:bg-white/[0.06] cursor-pointer"
+            aria-label="Görünüm & Ayarlar"
           >
-            <Settings className="w-4 h-4" />
+            <Palette className="w-4 h-4" />
           </button>
           {isSupabaseConfigured && session && (
             <button
@@ -494,13 +599,15 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 px-4 py-6 md:px-8 md:py-8 pb-24 md:pb-10 max-w-6xl w-full mx-auto">
+      <main className="flex-1 px-4 md:px-8 density-main max-w-6xl w-full mx-auto">
         {activeTab === 'overview' && (
           <Overview
-            profile={profile}
+            profile={safeProfile}
             onUpdateProfile={handleUpdateProfile}
             notes={notes}
             memories={memories}
+            journal={journal}
+            setJournal={setJournal}
             countdowns={countdowns}
             links={links}
             todos={todos}
@@ -509,6 +616,9 @@ export default function App() {
           />
         )}
         {activeTab === 'notes' && <NotesView notes={notes} setNotes={setNotes} />}
+        {activeTab === 'journal' && (
+          <JournalView journal={journal} setJournal={setJournal} />
+        )}
         {activeTab === 'memories' && (
           <MemoriesView memories={memories} setMemories={setMemories} />
         )}
@@ -525,7 +635,7 @@ export default function App() {
         {activeTab === 'links' && <LinksView links={links} setLinks={setLinks} />}
         {activeTab === 'tools' && (
           <ToolsView
-            profile={profile}
+            profile={safeProfile}
             onUpdateProfile={handleUpdateProfile}
             todos={todos}
             setTodos={setTodos}
@@ -536,14 +646,17 @@ export default function App() {
       </main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-white/[0.08] bg-[#09090b]/90 backdrop-blur-xl px-2 py-2 flex justify-start sm:justify-around gap-1 overflow-x-auto">
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-white/[0.08] backdrop-blur-xl px-2 py-2 flex justify-start sm:justify-around gap-1 overflow-x-auto no-scrollbar"
+        style={{ backgroundColor: 'color-mix(in srgb, var(--bg-base) 90%, transparent)' }}
+      >
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id
           return (
             <button
               key={id}
               onClick={() => setActiveTab(id)}
-              className={`flex flex-col items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium transition-colors cursor-pointer shrink-0 ${
+              className={`flex flex-col items-center gap-1 min-w-[58px] px-2 py-1 rounded-lg text-[10px] font-medium transition-colors cursor-pointer shrink-0 ${
                 active ? 'accent-text' : 'text-zinc-500'
               }`}
             >
@@ -561,143 +674,21 @@ export default function App() {
         onNavigate={setActiveTab}
         onOpenSettings={() => setSettingsOpen(true)}
         onLock={() => setUnlocked(false)}
-        hasPin={Boolean(profile.pin)}
+        hasPin={Boolean(safeProfile.pin)}
         notes={notes}
         links={links}
       />
 
-      {/* Settings Modal */}
-      {settingsOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-          onClick={() => setSettingsOpen(false)}
-        >
-          <div
-            className="glass-card rounded-2xl w-full max-w-md p-6 space-y-5 animate-fade-up border border-white/10"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-white">Siteyi Özelleştir</h2>
-              <button
-                onClick={() => setSettingsOpen(false)}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Site Adı</label>
-                <input
-                  type="text"
-                  value={profile.siteName}
-                  onChange={(e) => setProfile({ ...profile, siteName: e.target.value })}
-                  className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-white/25 rounded-xl px-3.5 py-2 text-sm text-white outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">
-                  Karşılama Adı (opsiyonel)
-                </label>
-                <input
-                  type="text"
-                  value={profile.displayName}
-                  onChange={(e) =>
-                    setProfile({ ...profile, displayName: e.target.value })
-                  }
-                  placeholder="Örn. Ali veya Biz"
-                  className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-white/25 rounded-xl px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Alt Başlık</label>
-                <textarea
-                  rows={2}
-                  value={profile.subtitle}
-                  onChange={(e) => setProfile({ ...profile, subtitle: e.target.value })}
-                  className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-white/25 rounded-xl px-3.5 py-2 text-sm text-white outline-none resize-none"
-                />
-              </div>
-
-              {/* Accent Theme Picker */}
-              <div>
-                <label className="block text-xs text-zinc-400 mb-2">Vurgu Rengi</label>
-                <div className="flex flex-wrap gap-2">
-                  {ACCENT_THEMES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setProfile({ ...profile, accent: t.id })}
-                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
-                        (profile.accent || 'indigo') === t.id
-                          ? 'bg-white/10 border-white/25 text-white'
-                          : 'bg-white/[0.03] border-white/[0.06] text-zinc-400 hover:text-white'
-                      }`}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full"
-                        style={{ backgroundColor: t.swatch }}
-                      />
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Optional 4-digit PIN Lock */}
-              <div className="pt-2 border-t border-white/[0.07]">
-                <label className="block text-xs text-zinc-400 mb-2">
-                  PIN Kilidi (opsiyonel, 4 haneli)
-                </label>
-                {profile.pin ? (
-                  <div className="flex items-center justify-between gap-2 bg-white/[0.03] border border-white/[0.07] rounded-xl px-3.5 py-2.5">
-                    <span className="text-xs text-emerald-300 flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5" /> PIN kilidi aktif
-                    </span>
-                    <button
-                      onClick={handleClearPin}
-                      className="text-xs text-rose-400 hover:text-rose-300 cursor-pointer"
-                    >
-                      Kaldır
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex gap-2">
-                    <input
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={4}
-                      value={pinDraft}
-                      onChange={(e) =>
-                        setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4))
-                      }
-                      placeholder="••••"
-                      className="flex-1 bg-white/[0.04] border border-white/[0.08] focus:border-white/25 rounded-xl px-3.5 py-2 text-sm text-white tracking-widest outline-none"
-                    />
-                    <button
-                      onClick={handleSavePin}
-                      disabled={pinDraft.length !== 4}
-                      className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-40 text-xs font-medium text-white transition-colors cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      Etkinleştir
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-1">
-              <button
-                onClick={() => setSettingsOpen(false)}
-                className="px-4 py-2 rounded-xl accent-bg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-              >
-                Tamam
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Appearance Studio v2 */}
+      <AppearanceStudio
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        profile={safeProfile}
+        appearance={appearance}
+        onUpdateProfile={handleUpdateProfile}
+        onUpdateAppearance={handleUpdateAppearance}
+        onResetAppearance={handleResetAppearance}
+      />
     </div>
   )
 }

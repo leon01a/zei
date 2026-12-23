@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import {
   ArrowUpRight,
+  BookHeart,
   Check,
   Clock,
   Heart,
@@ -11,7 +12,13 @@ import {
   StickyNote,
   Sparkles,
 } from 'lucide-react'
-import { formatRelativeDate, formatShortDate, getCountdownDiff } from '../data/store'
+import {
+  MOOD_OPTIONS,
+  formatRelativeDate,
+  formatShortDate,
+  getCountdownDiff,
+  getLocalDateStr,
+} from '../data/store'
 import WeatherWidget from './WeatherWidget'
 
 function getGreeting(hour) {
@@ -26,6 +33,8 @@ export default function Overview({
   onUpdateProfile,
   notes,
   memories,
+  journal,
+  setJournal,
   countdowns,
   links,
   todos,
@@ -42,12 +51,44 @@ export default function Overview({
 
   const pinnedNotes = notes.filter((n) => n.pinned).slice(0, 2)
   const latestNotes = pinnedNotes.length > 0 ? pinnedNotes : notes.slice(0, 2)
-  const latestMemory = memories[0]
+  const latestMemory = [...memories].sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0]
   const doneCount = todos.filter((t) => t.done).length
+  const todayIso = getLocalDateStr(now)
+  const todayJournal = (journal || []).find((j) => j.date === todayIso)
+  const todayMoodMeta = todayJournal
+    ? MOOD_OPTIONS.find((m) => m.id === todayJournal.mood)
+    : null
+
   const nextCountdown = countdowns
-    .map((c) => ({ ...c, diff: getCountdownDiff(c.date) }))
+    .map((c) => {
+      const [y, m, d] = (c.date || '').split('-').map(Number)
+      return {
+        ...c,
+        diff: getCountdownDiff(c.date),
+        targetTs: y && m && d ? new Date(y, m - 1, d).getTime() : Number.MAX_SAFE_INTEGER,
+      }
+    })
     .filter((c) => !c.diff.isPast)
-    .sort((a, b) => a.diff.days - b.diff.days)[0]
+    .sort((a, b) => {
+      if (a.diff.isToday !== b.diff.isToday) return a.diff.isToday ? -1 : 1
+      return a.targetTs - b.targetTs
+    })[0]
+
+  function handleQuickMood(moodId) {
+    if (!setJournal) return
+    const nextEntry = {
+      id: todayJournal?.id || crypto.randomUUID(),
+      date: todayIso,
+      mood: moodId,
+      text: todayJournal?.text || '',
+      highlight: todayJournal?.highlight || '',
+      updatedAt: new Date().toISOString(),
+    }
+    const others = (journal || []).filter((j) => j.date !== todayIso)
+    setJournal(
+      [nextEntry, ...others].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+    )
+  }
 
   function handleAddTodo(e) {
     e.preventDefault()
@@ -73,7 +114,7 @@ export default function Overview({
   })
 
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="density-gap animate-fade-up">
       {/* Hero Banner */}
       <section className="glass-card rounded-2xl p-6 md:p-8 relative overflow-hidden">
         <div
@@ -241,12 +282,61 @@ export default function Overview({
           )}
         </div>
 
-        {/* Weather + Countdown + Quick Checklist + Shortcuts */}
+        {/* Weather + Today's Mood + Countdown + Quick Checklist + Shortcuts */}
         <div className="space-y-5">
           <WeatherWidget
             city={profile.city || 'İstanbul'}
             onChangeCity={(city) => onUpdateProfile?.({ city })}
           />
+
+          <section className="glass-card p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-zinc-400 flex items-center gap-1.5">
+                <BookHeart className="w-3.5 h-3.5 accent-text" />
+                Bugünün Modu
+              </span>
+              <button
+                onClick={() => onNavigate('journal')}
+                className="text-[11px] text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              >
+                Günlüğü aç
+              </button>
+            </div>
+            {todayMoodMeta ? (
+              <button
+                onClick={() => onNavigate('journal')}
+                className="w-full text-left flex items-center gap-3 p-3 rounded-xl border transition-all hover:opacity-90 cursor-pointer"
+                style={{
+                  backgroundColor: todayMoodMeta.bg,
+                  borderColor: todayMoodMeta.border,
+                }}
+              >
+                <span className="text-2xl">{todayMoodMeta.emoji}</span>
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-white">
+                    {todayMoodMeta.label}
+                  </div>
+                  <div className="text-[11px] text-zinc-300/90 truncate">
+                    {todayJournal.highlight || todayJournal.text || 'Not eklemek için tıkla'}
+                  </div>
+                </div>
+              </button>
+            ) : (
+              <div className="grid grid-cols-5 gap-1.5">
+                {MOOD_OPTIONS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleQuickMood(m.id)}
+                    className="group flex flex-col items-center gap-1 py-2 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:border-white/25 hover:bg-white/[0.08] transition-all cursor-pointer"
+                    title={m.label}
+                  >
+                    <span className="text-lg icon-pop">{m.emoji}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
 
           {nextCountdown && (
             <button

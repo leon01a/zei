@@ -33,6 +33,7 @@ export default function ToolsView({
   const [importFeedback, setImportFeedback] = useState(null)
   const fileInputRef = useRef(null)
   const feedbackTimerRef = useRef(null)
+  const endTimeRef = useRef(null)
 
   useEffect(() => {
     return () => {
@@ -50,21 +51,54 @@ export default function ToolsView({
     feedbackTimerRef.current = setTimeout(() => setImportFeedback(null), 4000)
   }
 
-  useEffect(() => {
-    if (!running) return
-    const id = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setRunning(false)
-          return 0
-        }
-        return prev - 1
+  function playChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext
+      if (!AudioCtx) return
+      const ctx = new AudioCtx()
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+      const now = ctx.currentTime
+      ;[523.25, 659.25].forEach((freq, i) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.value = freq
+        gain.gain.setValueAtTime(0.001, now + i * 0.16)
+        gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.16 + 0.03)
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.55)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(now + i * 0.16)
+        osc.stop(now + i * 0.16 + 0.6)
       })
-    }, 1000)
+      setTimeout(() => ctx.close().catch(() => {}), 1000)
+    } catch {
+      // ignore audio errors
+    }
+  }
+
+  useEffect(() => {
+    if (!running) {
+      endTimeRef.current = null
+      return
+    }
+    if (!endTimeRef.current) {
+      endTimeRef.current = Date.now() + secondsLeft * 1000
+    }
+    const id = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000))
+      setSecondsLeft(remaining)
+      if (remaining <= 0) {
+        setRunning(false)
+        endTimeRef.current = null
+        playChime()
+      }
+    }, 250)
     return () => clearInterval(id)
   }, [running])
 
   function switchMode(nextMode) {
+    endTimeRef.current = null
     setRunning(false)
     setMode(nextMode)
     setSecondsLeft(nextMode.minutes * 60)
@@ -72,14 +106,22 @@ export default function ToolsView({
 
   function toggleTimer() {
     if (secondsLeft === 0) {
-      setSecondsLeft(mode.minutes * 60)
+      const full = mode.minutes * 60
+      setSecondsLeft(full)
+      endTimeRef.current = Date.now() + full * 1000
       setRunning(true)
       return
+    }
+    if (!running) {
+      endTimeRef.current = Date.now() + secondsLeft * 1000
+    } else {
+      endTimeRef.current = null
     }
     setRunning((r) => !r)
   }
 
   function resetTimer() {
+    endTimeRef.current = null
     setRunning(false)
     setSecondsLeft(mode.minutes * 60)
   }
@@ -104,7 +146,7 @@ export default function ToolsView({
   }
 
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="density-gap animate-fade-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-white">Araçlar</h1>

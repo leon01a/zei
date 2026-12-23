@@ -106,6 +106,51 @@ export const DEFAULT_SUBSCRIPTIONS = [
   { id: 's2', name: 'iCloud+', price: 24.99, currency: '₺', cycle: 'monthly', billingDay: 15, category: 'Bulut' },
 ]
 
+export const MOOD_OPTIONS = [
+  {
+    id: 'great',
+    emoji: '🤩',
+    label: 'Harika',
+    color: '#10b981',
+    bg: 'rgba(16, 185, 129, 0.16)',
+    border: 'rgba(16, 185, 129, 0.42)',
+  },
+  {
+    id: 'good',
+    emoji: '🙂',
+    label: 'İyi',
+    color: '#38bdf8',
+    bg: 'rgba(56, 189, 248, 0.16)',
+    border: 'rgba(56, 189, 248, 0.42)',
+  },
+  {
+    id: 'okay',
+    emoji: '😌',
+    label: 'Sakin',
+    color: '#f59e0b',
+    bg: 'rgba(245, 158, 11, 0.16)',
+    border: 'rgba(245, 158, 11, 0.42)',
+  },
+  {
+    id: 'tired',
+    emoji: '😮‍💨',
+    label: 'Yorgun',
+    color: '#a78bfa',
+    bg: 'rgba(167, 139, 250, 0.16)',
+    border: 'rgba(167, 139, 250, 0.42)',
+  },
+  {
+    id: 'low',
+    emoji: '😔',
+    label: 'Zor',
+    color: '#fb7185',
+    bg: 'rgba(251, 113, 133, 0.16)',
+    border: 'rgba(251, 113, 133, 0.42)',
+  },
+]
+
+export const DEFAULT_JOURNAL = []
+
 export function useLocalStorage(key, initialValue) {
   const [value, setValue] = useState(() => {
     try {

@@ -81,7 +81,7 @@ export default function NotesView({ notes, setNotes }) {
   }
 
   return (
-    <div className="space-y-5 animate-fade-up">
+    <div className="density-gap animate-fade-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-white">Notlar</h1>
@@ -151,7 +151,7 @@ export default function NotesView({ notes, setNotes }) {
             className="w-full bg-white/[0.03] border border-white/[0.07] focus:border-white/25 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder:text-zinc-500 outline-none"
           />
         </div>
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
           {['Tümü', ...TAGS].map((t) => (
             <button
               key={t}

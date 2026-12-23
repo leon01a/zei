@@ -1,20 +1,42 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Calendar, Plus, Trash2, X } from 'lucide-react'
-import { formatShortDate, getCountdownDiff } from '../data/store'
+import { formatShortDate, getCountdownDiff, getLocalDateStr } from '../data/store'
 
 const EMOJIS = ['🎆', '🎂', '✈️', '💍', '🎓', '☀️', '🎄', '🎯']
+
+function getTomorrowStr() {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  return getLocalDateStr(d)
+}
 
 export default function CountdownsView({ countdowns, setCountdowns }) {
   const [, setTick] = useState(0)
   const [isAdding, setIsAdding] = useState(false)
   const [title, setTitle] = useState('')
-  const [date, setDate] = useState('')
+  const [date, setDate] = useState(() => getTomorrowStr())
   const [emoji, setEmoji] = useState('🎯')
 
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 30_000)
     return () => clearInterval(id)
   }, [])
+
+  const sorted = useMemo(() => {
+    return countdowns
+      .map((item) => {
+        const diff = getCountdownDiff(item.date)
+        return { item, diff }
+      })
+      .sort((a, b) => {
+        if (a.diff.isToday !== b.diff.isToday) return a.diff.isToday ? -1 : 1
+        if (a.diff.isPast !== b.diff.isPast) return a.diff.isPast ? 1 : -1
+        if (!a.diff.isPast) {
+          return (a.item.date || '').localeCompare(b.item.date || '')
+        }
+        return (b.item.date || '').localeCompare(a.item.date || '')
+      })
+  }, [countdowns])
 
   function handleSave(e) {
     e.preventDefault()
@@ -24,7 +46,7 @@ export default function CountdownsView({ countdowns, setCountdowns }) {
       { id: crypto.randomUUID(), title: title.trim(), date, emoji },
     ])
     setTitle('')
-    setDate('')
+    setDate(getTomorrowStr())
     setEmoji('🎯')
     setIsAdding(false)
   }
@@ -34,7 +56,7 @@ export default function CountdownsView({ countdowns, setCountdowns }) {
   }
 
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="density-gap animate-fade-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-white">Geri Sayım</h1>
@@ -52,7 +74,7 @@ export default function CountdownsView({ countdowns, setCountdowns }) {
       </div>
 
       {isAdding && (
-        <form onSubmit={handleSave} className="glass-card rounded-2xl p-5 space-y-3">
+        <form onSubmit={handleSave} className="glass-card p-5 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
               type="text"
@@ -75,10 +97,10 @@ export default function CountdownsView({ countdowns, setCountdowns }) {
                   key={em}
                   type="button"
                   onClick={() => setEmoji(em)}
-                  className={`w-9 h-9 rounded-xl text-base flex items-center justify-center transition-all cursor-pointer ${
+                  className={`w-9 h-9 rounded-xl text-base flex items-center justify-center transition-all border cursor-pointer ${
                     emoji === em
-                      ? 'accent-soft border scale-105'
-                      : 'bg-white/[0.04] border border-white/[0.06] hover:bg-white/[0.08]'
+                      ? 'accent-soft scale-105'
+                      : 'bg-white/[0.04] border-white/[0.06] hover:bg-white/[0.08]'
                   }`}
                 >
                   {em}
@@ -96,65 +118,62 @@ export default function CountdownsView({ countdowns, setCountdowns }) {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {countdowns.map((item) => {
-          const diff = getCountdownDiff(item.date)
-          return (
-            <div
-              key={item.id}
-              className="glass-card glass-card-hover rounded-2xl p-5 flex flex-col justify-between gap-5"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.05] border border-white/[0.07] flex items-center justify-center text-xl shrink-0">
-                    {item.emoji}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-base font-medium text-white truncate">
-                      {item.title}
-                    </h3>
-                    <div className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 mt-0.5">
-                      <Calendar className="w-3 h-3" />
-                      <span>{formatShortDate(item.date)}</span>
-                    </div>
+        {sorted.map(({ item, diff }) => (
+          <div
+            key={item.id}
+            className="glass-card glass-card-hover p-5 flex flex-col justify-between gap-5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-white/[0.05] border border-white/[0.07] flex items-center justify-center text-xl shrink-0">
+                  {item.emoji}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-medium text-white truncate">
+                    {item.title}
+                  </h3>
+                  <div className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 mt-0.5">
+                    <Calendar className="w-3 h-3" />
+                    <span>{formatShortDate(item.date)}</span>
                   </div>
                 </div>
-                <button
-                  onClick={() => deleteItem(item.id)}
-                  className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
-                  title="Sil"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
               </div>
+              <button
+                onClick={() => deleteItem(item.id)}
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+                title="Sil"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
-              <div className="flex items-end justify-between border-t border-white/[0.06] pt-4">
-                <div>
-                  {diff.isToday ? (
-                    <span className="text-2xl font-semibold accent-text">Bugün!</span>
-                  ) : (
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-3xl font-semibold text-white tabular-nums">
-                        {diff.days}
-                      </span>
-                      <span className="text-xs text-zinc-400">
-                        gün {diff.isPast ? 'geçti' : 'kaldı'}
-                      </span>
-                    </div>
-                  )}
-                </div>
-                {!diff.isToday && (
-                  <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
-                    {diff.hours}s {diff.minutes}d
-                  </span>
+            <div className="flex items-end justify-between border-t border-white/[0.06] pt-4">
+              <div>
+                {diff.isToday ? (
+                  <span className="text-2xl font-semibold accent-text">Bugün!</span>
+                ) : (
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono text-3xl font-semibold text-white tabular-nums">
+                      {diff.days}
+                    </span>
+                    <span className="text-xs text-zinc-400">
+                      gün {diff.isPast ? 'geçti' : 'kaldı'}
+                    </span>
+                  </div>
                 )}
               </div>
+              {!diff.isToday && (
+                <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                  {diff.hours}s {diff.minutes}d
+                </span>
+              )}
             </div>
-          )
-        })}
+          </div>
+        ))}
       </div>
 
       {countdowns.length === 0 && (
-        <div className="glass-card rounded-2xl p-10 text-center text-sm text-zinc-500">
+        <div className="glass-card p-10 text-center text-sm text-zinc-500">
           Henüz geri sayım eklenmedi. Özel bir tarih ekleyerek başla.
         </div>
       )}
