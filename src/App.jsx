@@ -36,6 +36,10 @@ import {
   normalizeAppearance,
 } from './data/appearance'
 import {
+  DEFAULT_HOME_LAYOUT,
+  normalizeHomeLayout,
+} from './data/homeLayout'
+import {
   isSupabaseConfigured,
   loadRemoteData,
   saveRemoteData,
@@ -77,6 +81,7 @@ const DEFAULT_PROFILE = {
   city: 'İstanbul',
   musicUrl: '',
   appearance: DEFAULT_APPEARANCE,
+  homeLayout: DEFAULT_HOME_LAYOUT,
 }
 
 export default function App() {
@@ -109,7 +114,11 @@ export default function App() {
   const [unlocked, setUnlocked] = useState(() => !profile?.pin)
 
   const safeProfile = useMemo(
-    () => ({ ...DEFAULT_PROFILE, ...(profile || {}) }),
+    () => ({
+      ...DEFAULT_PROFILE,
+      ...(profile || {}),
+      homeLayout: normalizeHomeLayout(profile?.homeLayout),
+    }),
     [profile]
   )
 
@@ -174,6 +183,7 @@ export default function App() {
                 row.data.profile.appearance,
                 row.data.profile.accent
               ),
+              homeLayout: normalizeHomeLayout(row.data.profile.homeLayout),
             })
           }
           if (Array.isArray(row.data.notes)) setNotes(row.data.notes)
@@ -377,6 +387,9 @@ export default function App() {
             appearance: normalizeAppearance(
               data.profile.appearance || current.appearance,
               data.profile.accent || current.accent
+            ),
+            homeLayout: normalizeHomeLayout(
+              data.profile.homeLayout || current.homeLayout
             ),
           }
         })
@@ -609,6 +622,8 @@ export default function App() {
             journal={journal}
             setJournal={setJournal}
             countdowns={countdowns}
+            media={media}
+            subscriptions={subscriptions}
             links={links}
             todos={todos}
             setTodos={setTodos}
