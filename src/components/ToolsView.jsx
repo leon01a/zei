@@ -1,0 +1,202 @@
+import { useState, useEffect } from 'react'
+import {
+  Check,
+  Download,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
+
+const MODES = [
+  { id: 'focus', label: 'Odak', minutes: 25 },
+  { id: 'short', label: 'Kısa Mola', minutes: 5 },
+  { id: 'long', label: 'Uzun Mola', minutes: 15 },
+]
+
+export default function ToolsView({ todos, setTodos, onExport }) {
+  const [mode, setMode] = useState(MODES[0])
+  const [secondsLeft, setSecondsLeft] = useState(MODES[0].minutes * 60)
+  const [running, setRunning] = useState(false)
+  const [newTodo, setNewTodo] = useState('')
+
+  useEffect(() => {
+    if (!running) return
+    const id = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setRunning(false)
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+    return () => clearInterval(id)
+  }, [running])
+
+  function switchMode(nextMode) {
+    setRunning(false)
+    setMode(nextMode)
+    setSecondsLeft(nextMode.minutes * 60)
+  }
+
+  function resetTimer() {
+    setRunning(false)
+    setSecondsLeft(mode.minutes * 60)
+  }
+
+  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0')
+  const ss = String(secondsLeft % 60).padStart(2, '0')
+  const progress = 1 - secondsLeft / (mode.minutes * 60)
+
+  function handleAddTodo(e) {
+    e.preventDefault()
+    if (!newTodo.trim()) return
+    setTodos([{ id: crypto.randomUUID(), text: newTodo.trim(), done: false }, ...todos])
+    setNewTodo('')
+  }
+
+  function toggleTodo(id) {
+    setTodos(todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))
+  }
+
+  function deleteTodo(id) {
+    setTodos(todos.filter((t) => t.id !== id))
+  }
+
+  return (
+    <div className="space-y-6 animate-fade-up">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-white">Araçlar</h1>
+          <p className="text-sm text-zinc-400">Odak zamanlayıcısı, görev listesi ve yedekleme.</p>
+        </div>
+        <button
+          onClick={onExport}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 text-xs font-medium transition-colors cursor-pointer"
+        >
+          <Download className="w-4 h-4" />
+          Verileri İndir (JSON)
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Pomodoro Timer */}
+        <section className="glass-card rounded-2xl p-6 flex flex-col items-center text-center">
+          <div className="inline-flex p-1 rounded-xl bg-white/[0.04] border border-white/[0.06] mb-6">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                onClick={() => switchMode(m)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  mode.id === m.id
+                    ? 'bg-indigo-500 text-white'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="font-mono text-6xl md:text-7xl font-medium tracking-tight text-white tabular-nums mb-4">
+            {mm}:{ss}
+          </div>
+
+          <div className="w-full max-w-xs h-1.5 rounded-full bg-white/[0.07] overflow-hidden mb-6">
+            <div
+              className="h-full bg-gradient-to-r from-indigo-500 to-purple-400 transition-all duration-500"
+              style={{ width: `${Math.min(100, progress * 100)}%` }}
+            />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setRunning((r) => !r)}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-sm font-semibold transition-colors cursor-pointer"
+            >
+              {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+              {running ? 'Duraklat' : secondsLeft === 0 ? 'Bitti' : 'Başlat'}
+            </button>
+            <button
+              onClick={resetTimer}
+              className="p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-300 transition-colors cursor-pointer"
+              title="Sıfırla"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </div>
+        </section>
+
+        {/* Full Todo Manager */}
+        <section className="glass-card rounded-2xl p-6 flex flex-col">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-white">Yapılacaklar Listesi</h2>
+            <span className="text-xs text-zinc-400">
+              {todos.filter((t) => t.done).length} / {todos.length} tamamlandı
+            </span>
+          </div>
+
+          <form onSubmit={handleAddTodo} className="flex gap-2 mb-4">
+            <input
+              type="text"
+              value={newTodo}
+              onChange={(e) => setNewTodo(e.target.value)}
+              placeholder="Yeni görev yaz..."
+              className="flex-1 bg-white/[0.04] border border-white/[0.08] focus:border-indigo-400/50 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none"
+            />
+            <button
+              type="submit"
+              className="px-3.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </form>
+
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {todos.map((todo) => (
+              <div
+                key={todo.id}
+                className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.05] hover:border-white/[0.1] transition-colors"
+              >
+                <button
+                  onClick={() => toggleTodo(todo.id)}
+                  className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                >
+                  <span
+                    className={`w-4.5 h-4.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                      todo.done
+                        ? 'bg-indigo-500 border-indigo-500 text-white'
+                        : 'border-zinc-600'
+                    }`}
+                  >
+                    {todo.done && <Check className="w-3 h-3" />}
+                  </span>
+                  <span
+                    className={`text-sm truncate ${
+                      todo.done ? 'line-through text-zinc-500' : 'text-zinc-100'
+                    }`}
+                  >
+                    {todo.text}
+                  </span>
+                </button>
+                <button
+                  onClick={() => deleteTodo(todo.id)}
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+            {todos.length === 0 && (
+              <p className="text-xs text-zinc-500 text-center py-6">
+                Tüm görevler tamamlandı!
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}

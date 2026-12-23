@@ -1,0 +1,132 @@
+import { useState, useEffect, useRef } from 'react'
+import {
+  ArrowRight,
+  Clapperboard,
+  Heart,
+  Hourglass,
+  LayoutDashboard,
+  Link2,
+  Lock,
+  Search,
+  Settings,
+  StickyNote,
+  Wrench,
+} from 'lucide-react'
+
+export default function CommandPalette({
+  open,
+  onClose,
+  onNavigate,
+  onOpenSettings,
+  onLock,
+  hasPin,
+  notes,
+  links,
+}) {
+  const [query, setQuery] = useState('')
+  const inputRef = useRef(null)
+
+  useEffect(() => {
+    if (open) {
+      setQuery('')
+      setTimeout(() => inputRef.current?.focus(), 20)
+    }
+  }, [open])
+
+  if (!open) return null
+
+  const actions = [
+    { id: 'nav-overview', label: 'Genel Bakış', group: 'Sayfalar', icon: LayoutDashboard, run: () => onNavigate('overview') },
+    { id: 'nav-notes', label: 'Notlar', group: 'Sayfalar', icon: StickyNote, run: () => onNavigate('notes') },
+    { id: 'nav-memories', label: 'Anılar', group: 'Sayfalar', icon: Heart, run: () => onNavigate('memories') },
+    { id: 'nav-countdowns', label: 'Geri Sayım', group: 'Sayfalar', icon: Hourglass, run: () => onNavigate('countdowns') },
+    { id: 'nav-media', label: 'İzleme & Okuma Listesi', group: 'Sayfalar', icon: Clapperboard, run: () => onNavigate('media') },
+    { id: 'nav-links', label: 'Linkler', group: 'Sayfalar', icon: Link2, run: () => onNavigate('links') },
+    { id: 'nav-tools', label: 'Araçlar', group: 'Sayfalar', icon: Wrench, run: () => onNavigate('tools') },
+    { id: 'act-settings', label: 'Siteyi Özelleştir / Tema', group: 'Hızlı İşlemler', icon: Settings, run: onOpenSettings },
+    ...(hasPin
+      ? [{ id: 'act-lock', label: 'Ekranı Kilitle', group: 'Hızlı İşlemler', icon: Lock, run: onLock }]
+      : []),
+    ...notes.slice(0, 8).map((n) => ({
+      id: `note-${n.id}`,
+      label: n.title,
+      group: 'Notlar',
+      icon: StickyNote,
+      run: () => onNavigate('notes'),
+    })),
+    ...links.slice(0, 8).map((l) => ({
+      id: `link-${l.id}`,
+      label: `${l.name} — bağlantıyı aç`,
+      group: 'Linkler',
+      icon: Link2,
+      run: () => window.open(l.url, '_blank', 'noreferrer'),
+    })),
+  ]
+
+  const q = query.trim().toLowerCase()
+  const filtered = q
+    ? actions.filter(
+        (a) =>
+          a.label.toLowerCase().includes(q) || a.group.toLowerCase().includes(q)
+      )
+    : actions.slice(0, 10)
+
+  function handleSelect(action) {
+    action.run()
+    onClose()
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] bg-black/70 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
+      <div
+        className="glass-card rounded-2xl w-full max-w-lg overflow-hidden border border-white/12 shadow-2xl animate-fade-up"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.07]">
+          <Search className="w-4 h-4 text-zinc-400 shrink-0" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Sayfa, not veya link ara..."
+            className="flex-1 bg-transparent text-sm text-white placeholder:text-zinc-500 outline-none"
+          />
+          <kbd className="text-[10px] font-mono text-zinc-400 bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 rounded">
+            ESC
+          </kbd>
+        </div>
+
+        <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+          {filtered.map((action) => {
+            const Icon = action.icon
+            return (
+              <button
+                key={action.id}
+                onClick={() => handleSelect(action)}
+                className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl hover:bg-white/[0.07] transition-colors text-left cursor-pointer group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Icon className="w-4 h-4 text-zinc-400 group-hover:text-white shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm text-zinc-100 truncate">{action.label}</div>
+                    <div className="text-[10px] text-zinc-500">{action.group}</div>
+                  </div>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 shrink-0" />
+              </button>
+            )
+          })}
+          {filtered.length === 0 && (
+            <div className="py-8 text-center text-xs text-zinc-500">
+              Sonuç bulunamadı.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
